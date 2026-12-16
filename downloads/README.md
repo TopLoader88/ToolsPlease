@@ -4,7 +4,7 @@
 | --- | --- |
 | iPhone / iPad / browser | [Open Tools, Please](https://TopLoader88.github.io/ToolsPlease/) |
 | Android | [Download Tools, Please v1.0.2 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/v1.0.2/tools-please-android.apk) |
-| StockForge - Android local preview | [Download StockForge local test APK](https://github.com/TopLoader88/ToolsPlease/releases/download/stockforge-v1.0.0-local/stockforge-local-android.apk) |
+| StockForge - Android local preview | [Download StockForge local test APK](https://github.com/TopLoader88/ToolsPlease/releases/download/stockforge-v1.1.0-local/stockforge-local-android.apk) |
 
 ## iPhone
 
@@ -35,7 +35,8 @@ computer is needed after installation. Each phone has independent data for now.
 
 **Handwriting OCR is experimental.** It can miss lines and misread product
 names, shorthand, quantities, locations and dates. Check and correct every
-draft before saving. Unreadable PDF location headings must be named manually.
+draft before saving. Version 1.1 suggests foods and storage locations offline.
+Compare PDF line previews and confirm each section before saving.
 Your personal PDF, photos and inventory are not included in this download.
 
 The preview was tested on a real Android 14 emulator with networking disabled,
