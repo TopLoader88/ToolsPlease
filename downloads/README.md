@@ -4,7 +4,7 @@
 | --- | --- |
 | iPhone / iPad / browser | [Open Tools, Please](https://TopLoader88.github.io/ToolsPlease/) |
 | Android | [Download Tools, Please v1.0.2 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/v1.0.2/tools-please-android.apk) |
-| StockForge - Android local preview | [Download StockForge local test APK](https://github.com/TopLoader88/ToolsPlease/releases/download/stockforge-v1.1.0-local/stockforge-local-android.apk) |
+| StockForge - Android local preview | [Download StockForge local test APK](https://github.com/TopLoader88/ToolsPlease/releases/download/stockforge-v1.1.1-local/stockforge-local-android.apk) |
 
 ## iPhone
 
@@ -30,7 +30,7 @@ required. This is a test-signed preview, not a Play Store production release.
 
 Manual food entry, locations/shelves, expiration tracking, shopping, reviewed
 photo/PDF/text-list import, and separate expiration batches work locally.
-Month/year dates keep the day unknown. No login, cloud account or running
+Month/year is the default; exact dates keep the day. No login, cloud account or running
 computer is needed after installation. Each phone has independent data for now.
 
 **Handwriting OCR is experimental.** It can miss lines and misread product
