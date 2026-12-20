@@ -4,7 +4,7 @@
 | --- | --- |
 | iPhone / iPad / browser | [Open Tools, Please](https://TopLoader88.github.io/ToolsPlease/) |
 | Android | [Download Tools, Please v1.0.2 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/v1.0.2/tools-please-android.apk) |
-| StockForge - Android local preview | [Download StockForge v1.6.1 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/stockforge-v1.6.1-local/StockForge-v1.6.1-local-android.apk) |
+| StockForge - Android local preview | [Download StockForge v1.7.0 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/stockforge-v1.7.0-local/StockForge-v1.7.0-local-android.apk) |
 
 ## iPhone
 
@@ -22,10 +22,10 @@ weekly hours, and currency converter. The installed app name is **Tools, Please*
 The Android package ID is unchanged, so this can update the earlier preview when signing matches.
 Older release downloads retain their original filenames.
 
-## StockForge v1.6.1 local Android preview
+## StockForge v1.7.0 local Android preview
 
 StockForge is a separate food-inventory app, not an update to the calculator.
-Download `StockForge-v1.6.1-local-android.apk` using the table above. Android 7+ is
+Download `StockForge-v1.7.0-local-android.apk` using the table above. Android 7+ is
 required. This is a test-signed preview, not a Play Store production release.
 
 Manual food entry, locations/shelves, expiration tracking, shopping, reviewed
@@ -35,7 +35,7 @@ computer is needed after installation. Each phone has independent data for now.
 
 **Handwriting OCR is experimental.** It can miss lines and misread product
 names, shorthand, quantities, locations and dates. Check and correct every
-draft before saving. Version 1.6.1 adds Save & Scan Next in Simple Mode and remembers the last saved location. Share as text sends a snapshot, not live sync. Check More > About for Build 11.
+draft before saving. Version 1.7.0 opens on Home. Add stays open for repeated entries, with More information for extra details. Inventory remembers your sort. Share as text sends a snapshot, not live sync. Check More > About for Build 12.
 Compare PDF line previews and confirm each section before saving.
 Your personal PDF, photos and inventory are not included in this download.
 
@@ -45,7 +45,7 @@ shopping, PDF location sections, month-only dates, text-list import and
 persistence after stopping the app process. Physical-phone barcode recognition
 still needs device testing.
 
-Use **Full Mode > More > Data > Export Backup** regularly. Uninstalling or clearing app
+Use **More > Data > Export Backup** regularly. Uninstalling or clearing app
 data removes local records; back them up before replacing a preview build.
 
 [All releases](https://github.com/TopLoader88/ToolsPlease/releases) | [App guide](../README.md)
