@@ -4,7 +4,7 @@
 | --- | --- |
 | iPhone / iPad / browser | [Open Tools, Please](https://TopLoader88.github.io/ToolsPlease/) |
 | Android | [Download Tools, Please v1.0.2 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/v1.0.2/tools-please-android.apk) |
-| StockForge - Android local preview | [Download StockForge v1.9.1 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/stockforge-v1.9.1-local/StockForge-v1.9.1-local-android.apk) |
+| StockForge - Android local preview | [Download StockForge v1.9.2 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/stockforge-v1.9.2-local/StockForge-v1.9.2-local-android.apk) |
 
 ## iPhone
 
@@ -22,10 +22,10 @@ weekly hours, and currency converter. The installed app name is **Tools, Please*
 The Android package ID is unchanged, so this can update the earlier preview when signing matches.
 Older release downloads retain their original filenames.
 
-## StockForge v1.9.1 local Android preview
+## StockForge v1.9.2 local Android preview
 
 StockForge is a separate food-inventory app, not an update to the calculator.
-Download `StockForge-v1.9.1-local-android.apk` using the table above. Android 7+ is
+Download `StockForge-v1.9.2-local-android.apk` using the table above. Android 7+ is
 required. This is a test-signed preview, not a Play Store production release.
 
 Manual food entry, locations/shelves, expiration tracking, shopping, reviewed
@@ -35,7 +35,7 @@ computer is needed after installation. Optional household pairing uses a private
 
 **Handwriting OCR is experimental.** It can miss lines and misread product
 names, shorthand, quantities, locations and dates. Check and correct every
-draft before saving. Version 1.9.1 supports PC QR pairing with the Windows helper, More > Data > Import shared text and confirmed GitHub transfers. Back up before receiving a replacement snapshot. Check More > About for Build 15.
+draft before saving. Version 1.9.2 adds Assign later, the Unknown location queue, in-app Back navigation and phone QR invites with GitHub owner approval. Back up before receiving a replacement snapshot. Check More > About for Build 16.
 Compare PDF line previews and confirm each section before saving.
 Your personal PDF, photos and inventory are not included in this download.
 
