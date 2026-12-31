@@ -5,8 +5,12 @@ import { formatMoney, parseAmount } from './calculator';
 import { calculateSalesTax, parseTaxRate, type TaxMode } from './salesTax';
 import { countryTaxGuides, findTaxGuide, PRIVATE_CAVEAT, privateVehicleSources, STATE_RATE_DATE, STATE_SOURCE, stateRates, TAX_REVIEWED } from './taxGuidance';
 import { getTaxDeviceLocation } from './taxDeviceLocation';
+import { useAppearance } from './appearance';
+import { appColors } from './themes';
 
 export function SalesTaxPanel({ regionCode, fontsLoaded }: { regionCode: string | null; fontsLoaded: boolean }) {
+  const { colors, dark } = useAppearance();
+  const styles = makeStyles(dark);
   const [country, setCountry] = useState(regionCode ?? 'US');
   const [amountText, setAmountText] = useState('');
   const [rateText, setRateText] = useState('');
@@ -117,7 +121,7 @@ export function SalesTaxPanel({ regionCode, fontsLoaded }: { regionCode: string 
       : 'Optional country and state lookup using device location services. Native geocoding may require internet. Coordinates and your detected state are not saved.'}</Text>
     <Pressable accessibilityRole="button" accessibilityLabel="Use location for state tax" disabled={locating} onPress={locateState}
       style={[styles.locationButton, locating && styles.disabled]}>
-      {locating ? <ActivityIndicator color="#146D4D" /> : <Feather name="navigation" size={18} color="#146D4D" />}
+      {locating ? <ActivityIndicator color={colors.green} /> : <Feather name="navigation" size={18} color={colors.green} />}
       <Text style={[styles.link, heading]}>{locating ? 'Finding state...' : 'Use location for state tax'}</Text>
     </Pressable>
     {!!locationMessage && <Text accessibilityRole="alert" style={[styles.note, font]}>{locationMessage}</Text>}
@@ -126,7 +130,7 @@ export function SalesTaxPanel({ regionCode, fontsLoaded }: { regionCode: string 
     </Text>}
     <Pressable accessibilityRole="button" accessibilityLabel="Choose tax country" onPress={() => setChoosingCountry(!choosingCountry)} style={styles.row}>
       <Text style={[styles.text, heading, styles.grow]}>{guide.name} / {currency}</Text>
-      <Feather name={choosingCountry ? 'chevron-up' : 'chevron-down'} size={20} color="#146D4D" />
+      <Feather name={choosingCountry ? 'chevron-up' : 'chevron-down'} size={20} color={colors.green} />
     </Pressable>
     {choosingCountry && <>
       <TextInput accessibilityLabel="Search tax countries" placeholder="Search countries" value={search} onChangeText={setSearch} style={[styles.input, font]} />
@@ -138,7 +142,7 @@ export function SalesTaxPanel({ regionCode, fontsLoaded }: { regionCode: string 
             setCountry(option.code); setChoosingCountry(false); setRateText(''); setSearch(''); setShowStates(false);
           }}>
           <Text style={[styles.text, font, styles.grow]}>{option.name}</Text>
-          <Feather name={country === option.code ? 'check-circle' : 'circle'} size={20} color="#146D4D" />
+          <Feather name={country === option.code ? 'check-circle' : 'circle'} size={20} color={colors.green} />
         </Pressable>
       ))}
     </>}
@@ -184,11 +188,11 @@ export function SalesTaxPanel({ regionCode, fontsLoaded }: { regionCode: string 
     <Text style={[styles.referenceTitle, heading]}>{guide.reference}</Text>
     <Text style={[styles.note, font]}>{guide.note}</Text>
     {country !== 'OTHER' && <Pressable accessibilityRole="link" accessibilityLabel="Tax authority source" style={styles.row} onPress={() => openSource(guide.url)}>
-      <Text style={[styles.link, heading, styles.grow]}>{country === 'US' ? 'State rate reference source' : 'Tax authority source'}</Text><Feather name="external-link" size={16} color="#146D4D" />
+      <Text style={[styles.link, heading, styles.grow]}>{country === 'US' ? 'State rate reference source' : 'Tax authority source'}</Text><Feather name="external-link" size={16} color={colors.green} />
     </Pressable>}
     {country === 'US' && <>
       <Pressable accessibilityRole="button" accessibilityLabel="US state tax reference" style={styles.row} onPress={() => setShowStates(!showStates)}>
-        <Text style={[styles.text, heading, styles.grow]}>US state tax reference</Text><Feather name={showStates ? 'chevron-up' : 'chevron-down'} size={20} color="#146D4D" />
+        <Text style={[styles.text, heading, styles.grow]}>US state tax reference</Text><Feather name={showStates ? 'chevron-up' : 'chevron-down'} size={20} color={colors.green} />
       </Pressable>
       {showStates && <>
         <Text style={[styles.note, font]}>Snapshot as of {STATE_RATE_DATE}. Reference only: these rates are not automatically used in the calculation.</Text>
@@ -207,7 +211,7 @@ export function SalesTaxPanel({ regionCode, fontsLoaded }: { regionCode: string 
         <Text style={[styles.text, heading]}>{source.name}</Text>
         <Text style={[styles.note, font]}>{source.note}</Text>
         <Pressable accessibilityRole="link" accessibilityLabel={source.name} style={styles.row} onPress={() => openSource(source.url)}>
-          <Text style={[styles.link, heading]}>Official vehicle tax rules</Text><Feather name="external-link" size={16} color="#146D4D" />
+          <Text style={[styles.link, heading]}>Official vehicle tax rules</Text><Feather name="external-link" size={16} color={colors.green} />
         </Pressable>
       </View>)}
     </>}
@@ -216,25 +220,28 @@ export function SalesTaxPanel({ regionCode, fontsLoaded }: { regionCode: string 
   </View>;
 }
 
-const styles = StyleSheet.create({
+function makeStyles(dark: boolean) {
+  const colors = appColors(dark);
+  return StyleSheet.create({
   content: { gap: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingVertical: 10, borderBottomWidth: 1, borderColor: '#DCE4DF' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingVertical: 10, borderBottomWidth: 1, borderColor: colors.line },
   grow: { flex: 1 },
-  text: { fontSize: 14, color: '#202624', lineHeight: 22 },
-  label: { fontSize: 13, color: '#606B65', marginTop: 6 },
-  input: { borderWidth: 1, borderColor: '#DCE4DF', borderRadius: 6, minHeight: 50, fontSize: 18, color: '#202624', paddingHorizontal: 14, paddingVertical: 10 },
-  note: { fontSize: 12, lineHeight: 20, color: '#606B65' },
-  error: { fontSize: 13, lineHeight: 20, color: '#AD3545' },
-  segment: { flexDirection: 'row', borderWidth: 1, borderColor: '#DCE4DF', borderRadius: 6, overflow: 'hidden' },
+  text: { fontSize: 14, color: colors.ink, lineHeight: 22 },
+  label: { fontSize: 13, color: colors.muted, marginTop: 6 },
+  input: { borderWidth: 1, borderColor: colors.line, borderRadius: 6, minHeight: 50, fontSize: 18, color: colors.ink, paddingHorizontal: 14, paddingVertical: 10 },
+  note: { fontSize: 12, lineHeight: 20, color: colors.muted },
+  error: { fontSize: 13, lineHeight: 20, color: colors.error },
+  segment: { flexDirection: 'row', borderWidth: 1, borderColor: colors.line, borderRadius: 6, overflow: 'hidden' },
   segmentButton: { flex: 1, minHeight: 48, paddingHorizontal: 6, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
-  selected: { backgroundColor: '#146D4D' },
-  selectedText: { color: '#FFFFFF' },
-  result: { borderTopWidth: 2, borderBottomWidth: 1, borderColor: '#146D4D', paddingVertical: 10 },
+  selected: { backgroundColor: colors.green },
+  selectedText: { color: colors.onAccent },
+  result: { borderTopWidth: 2, borderBottomWidth: 1, borderColor: colors.green, paddingVertical: 10 },
   resultRow: { flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 44 },
-  value: { flex: 1, textAlign: 'right', fontSize: 21, color: '#146D4D', fontVariant: ['tabular-nums'] },
-  referenceTitle: { fontSize: 16, color: '#202624', marginTop: 14 },
-  link: { fontSize: 13, color: '#146D4D', lineHeight: 20 },
+  value: { flex: 1, textAlign: 'right', fontSize: 21, color: colors.green, fontVariant: ['tabular-nums'] },
+  referenceTitle: { fontSize: 16, color: colors.ink, marginTop: 14 },
+  link: { fontSize: 13, color: colors.green, lineHeight: 20 },
   reference: { gap: 8, marginTop: 12 },
-  locationButton: { flexDirection: 'row', gap: 10, minHeight: 50, alignItems: 'center', justifyContent: 'center', padding: 12, borderWidth: 1, borderColor: '#BBD4C5', backgroundColor: '#E6F3EB', borderRadius: 6 },
+  locationButton: { flexDirection: 'row', gap: 10, minHeight: 50, alignItems: 'center', justifyContent: 'center', padding: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.mint, borderRadius: 6 },
   disabled: { opacity: 0.5 },
-});
+  });
+}

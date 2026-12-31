@@ -2,10 +2,10 @@
   "expo": {
     "name": "Tools, Please",
     "slug": "tip-please",
-    "version": "1.0.2",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/tip-icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "plugins": [
       "expo-font",
       "@react-native-community/datetimepicker",
@@ -20,7 +20,7 @@
     },
     "android": {
       "package": "com.tipplease.calculator",
-      "versionCode": 3,
+      "versionCode": 4,
       "softwareKeyboardLayoutMode": "resize",
       "blockedPermissions": ["android.permission.ACCESS_BACKGROUND_LOCATION", "android.permission.RECORD_AUDIO"],
       "adaptiveIcon": {

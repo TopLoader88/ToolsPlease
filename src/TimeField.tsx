@@ -4,7 +4,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import Feather from '@expo/vector-icons/Feather';
 import { formatClockTime, parseClockTime } from './workTime';
 import { makeToolStyles } from './toolStyles';
-import { calculatorThemes } from './themes';
+import { useAppearance } from './appearance';
 
 export interface TimeFieldProps {
   label: string;
@@ -15,7 +15,8 @@ export interface TimeFieldProps {
 
 export function TimeField({ label, value, onChange, fontsLoaded }: TimeFieldProps) {
   const [open, setOpen] = useState(false);
-  const theme = calculatorThemes.time;
+  const { themes, dark } = useAppearance();
+  const theme = themes.time;
   const styles = makeToolStyles(fontsLoaded, theme);
   const minutes = parseClockTime(value);
   const date = new Date();
@@ -36,7 +37,7 @@ export function TimeField({ label, value, onChange, fontsLoaded }: TimeFieldProp
         <Feather name="x" size={20} color={theme.accent} />
       </Pressable>}
     </View>
-    {open && <DateTimePicker value={date} mode="time" display={Platform.OS === 'android' ? 'clock' : 'spinner'}
+    {open && <DateTimePicker value={date} mode="time" themeVariant={dark ? 'dark' : 'light'} display={Platform.OS === 'android' ? 'clock' : 'spinner'}
       is24Hour={false} onChange={(event, selected) => {
         if (Platform.OS === 'android') setOpen(false);
         if (event.type === 'set' && selected) onChange(formatClockTime(selected.getHours() * 60 + selected.getMinutes()));

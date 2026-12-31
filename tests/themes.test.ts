@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { calculatorThemes } from '../src/themes';
+import { appColors, calculatorThemes, getThemes } from '../src/themes';
 
 function luminance(hex: string) {
   const channels = [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16) / 255)
@@ -30,5 +30,18 @@ test('theme text meets 4.5:1 contrast on white, tinted cards and active controls
     assert.ok(contrast(theme.accent, '#FFFFFF') >= 4.5, `${theme.title} active control text`);
     assert.ok(contrast(theme.accent, theme.surface) >= 4.5, `${theme.title} tinted card text`);
     assert.ok(contrast('#606B65', theme.background) >= 4.5, `${theme.title} secondary text`);
+  }
+});
+
+test('dark mode retains tool identity and readable text on cards, fields and active controls', () => {
+  const colors = appColors(true);
+  const themes = getThemes(true);
+  assert.equal(new Set(Object.values(themes).map(theme => theme.accent)).size, 3);
+  for (const theme of Object.values(themes)) {
+    assert.ok(contrast(theme.accent, colors.onAccent) >= 4.5, `${theme.title} selected text`);
+    assert.ok(contrast(theme.accent, theme.surface) >= 4.5, `${theme.title} result text`);
+    assert.ok(contrast(colors.ink, colors.paper) >= 4.5, `${theme.title} input text`);
+    assert.ok(contrast(colors.muted, theme.surface) >= 4.5, `${theme.title} secondary text`);
+    assert.ok(contrast(colors.error, colors.paper) >= 4.5, `${theme.title} error text`);
   }
 });

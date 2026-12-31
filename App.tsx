@@ -17,18 +17,17 @@ import { usePreferences } from './src/usePreferences';
 import { SalesTaxPanel } from './src/SalesTaxPanel';
 import { CurrencyConverter } from './src/CurrencyConverter';
 import { TimeCalculator } from './src/TimeCalculator';
-import { calculatorThemes, type CalculatorMode, type CalculatorTheme } from './src/themes';
+import { appColors, type CalculatorMode, type CalculatorTheme } from './src/themes';
+import { AppearanceProvider, useAppearance, type AppearanceMode } from './src/appearance';
 
-const colors = {
-  ink: '#202624', muted: '#606B65', paper: '#FFFFFF', background: '#F3F6F4',
-  green: '#146D4D', mint: '#E6F3EB', line: '#DCE4DF', pink: '#F9EBEF', error: '#AD3545',
-};
+const colors = appColors();
 type IconName = ComponentProps<typeof Feather>['name'];
 type Panel = 'custom' | 'split' | 'location' | 'salesTax' | null;
 
 function IconButton({ icon, label, onPress, disabled = false }: {
   icon: IconName; label: string; onPress: () => void; disabled?: boolean;
 }) {
+  const { colors } = useAppearance();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled}
       {...(Platform.OS === 'web' ? { title: label } : {})}
@@ -39,10 +38,12 @@ function IconButton({ icon, label, onPress, disabled = false }: {
 }
 
 function Calculator({ fontsLoaded }: { fontsLoaded: boolean }) {
+  const appearance = useAppearance();
+  const { colors } = appearance;
   const { preferences, updatePreferences, storageError } = usePreferences();
   const [billText, setBillText] = useState('');
   const [mode, setMode] = useState<CalculatorMode>('tip');
-  const theme = calculatorThemes[mode];
+  const theme = appearance.themes[mode];
   const styles = makeStyles(fontsLoaded, theme);
   const [taxText, setTaxText] = useState('');
   const [excludeTax, setExcludeTax] = useState(false);
@@ -147,7 +148,7 @@ function Calculator({ fontsLoaded }: { fontsLoaded: boolean }) {
       <Modal visible={panel !== null} transparent animationType="slide" onRequestClose={closePanel}>
         <KeyboardAvoidingView style={base.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <Pressable accessibilityLabel="Close panel" accessibilityRole="button" onPress={closePanel} style={StyleSheet.absoluteFill} />
-          <SafeAreaView edges={['bottom']} style={base.sheet}>
+          <SafeAreaView edges={['bottom']} style={[base.sheet, { backgroundColor: colors.paper }]}>
             <View style={styles.sheetHeader}>
               <Text accessibilityRole="header" style={styles.sheetTitle}>{title}</Text>
               <IconButton icon="x" label="Close panel" onPress={closePanel} />
@@ -163,7 +164,7 @@ function Calculator({ fontsLoaded }: { fontsLoaded: boolean }) {
 
   return (
     <SafeAreaView style={[base.safe, { backgroundColor: theme.background }]}>
-      <StatusBar style="dark" />
+      <StatusBar style={appearance.dark ? 'light' : 'dark'} />
       <KeyboardAvoidingView style={base.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView ref={pageScroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
           <View style={styles.header}>
@@ -262,6 +263,19 @@ function Calculator({ fontsLoaded }: { fontsLoaded: boolean }) {
           {!!taxError && <Text accessibilityRole="alert" style={styles.error}>{taxError}</Text>}
           {!!storageError && <Text accessibilityRole="alert" style={styles.error}>{storageError}</Text>}
           </View>
+          <View style={[styles.modeRow, { marginTop: 24, marginBottom: 0 }]} accessibilityLabel="Appearance">
+            {(['system', 'light', 'dark'] as AppearanceMode[]).map(option => <Pressable key={option}
+              accessibilityRole="radio" accessibilityLabel={`${option} appearance`}
+              accessibilityState={{ checked: appearance.mode === option }}
+              aria-checked={appearance.mode === option}
+              style={[styles.modeButton, appearance.mode === option && styles.percentActive]}
+              onPress={() => appearance.change(option)}>
+              <Text style={[styles.modeText, appearance.mode === option && styles.percentTextActive]}>
+                {option === 'system' ? 'System' : option === 'light' ? 'Light' : 'Dark'}
+              </Text>
+            </Pressable>)}
+          </View>
+          {!!appearance.error && <Text accessibilityRole="alert" style={styles.error}>{appearance.error}</Text>}
           <View style={styles.footer}>
             <View style={styles.footerRule} />
             <Feather name="check" size={14} color={theme.accent} />
@@ -285,7 +299,7 @@ function Calculator({ fontsLoaded }: { fontsLoaded: boolean }) {
         <Pressable accessibilityRole="button" accessibilityLabel={`Use ${customPercentage ?? '--'}%`} disabled={customPercentage === null}
           style={({ pressed }) => [styles.primaryButton, customPercentage === null && base.disabled, pressed && base.pressed]}
           onPress={() => { if (customPercentage !== null) { updatePreferences({ percentage: customPercentage }); closePanel(); } }}>
-          <Feather name="check" size={18} color="#FFFFFF" />
+          <Feather name="check" size={18} color={colors.onAccent} />
           <Text style={styles.primaryText}>Use {customPercentage ?? '--'}%</Text>
         </Pressable>
       </>)}
@@ -333,7 +347,7 @@ function Calculator({ fontsLoaded }: { fontsLoaded: boolean }) {
         )) : <Text accessibilityRole="alert" style={styles.error}>Fix the bill or tax amount to see each share.</Text>}
         {people > 1 && <Text style={styles.helpText}>Equal split. Any leftover {digits === 0 ? 'yen' : 'pennies'} go to the first people listed so every share adds up exactly.</Text>}
         <Pressable accessibilityRole="button" accessibilityLabel="Done" style={styles.primaryButton} onPress={closePanel}>
-          <Feather name="check" size={18} color="#FFFFFF" /><Text style={styles.primaryText}>Done</Text>
+          <Feather name="check" size={18} color={colors.onAccent} /><Text style={styles.primaryText}>Done</Text>
         </Pressable>
       </>)}
 
@@ -373,7 +387,7 @@ function Calculator({ fontsLoaded }: { fontsLoaded: boolean }) {
       {panel === 'salesTax' && sheet('Sales tax', <>
         <SalesTaxPanel regionCode={preferences.region} fontsLoaded={fontsLoaded} />
         <Pressable accessibilityRole="button" accessibilityLabel="Back to split and tax" style={styles.primaryButton} onPress={() => openPanel('split')}>
-          <Feather name="arrow-left" size={18} color="#FFFFFF" /><Text style={styles.primaryText}>Back to split & tax</Text>
+          <Feather name="arrow-left" size={18} color={colors.onAccent} /><Text style={styles.primaryText}>Back to split & tax</Text>
         </Pressable>
       </>)}
     </SafeAreaView>
@@ -382,7 +396,7 @@ function Calculator({ fontsLoaded }: { fontsLoaded: boolean }) {
 
 export default function App() {
   const [fontsLoaded] = useFonts({ Manrope: Manrope_500Medium, ManropeSemi: Manrope_600SemiBold, ManropeBold: Manrope_700Bold });
-  return <SafeAreaProvider><Calculator fontsLoaded={fontsLoaded} /></SafeAreaProvider>;
+  return <SafeAreaProvider><AppearanceProvider><Calculator fontsLoaded={fontsLoaded} /></AppearanceProvider></SafeAreaProvider>;
 }
 
 const base = StyleSheet.create({
@@ -397,6 +411,7 @@ const base = StyleSheet.create({
 });
 
 function makeStyles(fontsLoaded: boolean, theme: CalculatorTheme) {
+  const colors = appColors(theme.dark);
   const regular = fontsLoaded ? 'Manrope' : undefined;
   const semi = fontsLoaded ? 'ManropeSemi' : undefined;
   const bold = fontsLoaded ? 'ManropeBold' : undefined;
@@ -422,7 +437,7 @@ function makeStyles(fontsLoaded: boolean, theme: CalculatorTheme) {
     percentActive: { backgroundColor: theme.accent, borderColor: theme.accent },
     percentText: { fontFamily: semi, color: colors.ink, fontSize: 19 },
     customText: { fontFamily: semi, color: colors.ink, fontSize: 14 },
-    percentTextActive: { color: '#FFFFFF' },
+    percentTextActive: { color: colors.onAccent },
     results: { backgroundColor: colors.mint, paddingHorizontal: 24, paddingTop: 22, paddingBottom: 23, marginHorizontal: -24 },
     resultHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     resultLabel: { fontFamily: semi, color: colors.green, fontSize: 15 },
@@ -445,7 +460,7 @@ function makeStyles(fontsLoaded: boolean, theme: CalculatorTheme) {
     fieldInput: { flex: 1, minWidth: 0, fontFamily: regular, color: colors.ink, fontSize: 24, height: 54, padding: 0 },
     fieldSuffix: { fontFamily: semi, color: colors.muted, fontSize: 22 },
     primaryButton: { minHeight: 50, borderRadius: 6, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, padding: 12, marginTop: 12 },
-    primaryText: { color: '#FFFFFF', fontFamily: semi, fontSize: 16 },
+    primaryText: { color: colors.onAccent, fontFamily: semi, fontSize: 16 },
     settingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 56, borderBottomWidth: 1, borderColor: colors.line, paddingBottom: 12, marginBottom: 8 },
     settingLabel: { fontFamily: semi, color: colors.ink, fontSize: 16, flex: 1 },
     stepper: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.background, borderRadius: 6 },

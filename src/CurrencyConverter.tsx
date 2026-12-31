@@ -4,17 +4,22 @@ import Feather from '@expo/vector-icons/Feather';
 import { formatMoney, parseAmount } from './calculator';
 import { currencies, convertCurrency, getExchangeRate, parseExchangeRate, type Currency } from './currencyConversion';
 import { makeToolStyles } from './toolStyles';
-import { calculatorThemes } from './themes';
+import { useAppearance } from './appearance';
+import { useDeviceState } from './useDeviceState';
+import { initialRateCache, rateIsOutdated, readRateCache, type CachedRate } from './rateCache';
 
 export function CurrencyConverter({ fontsLoaded }: { fontsLoaded: boolean }) {
-  const theme = calculatorThemes.currency;
+  const { themes } = useAppearance();
+  const theme = themes.currency;
   const styles = makeToolStyles(fontsLoaded, theme);
   const [from, setFrom] = useState<Currency>(currencies[0]);
   const [to, setTo] = useState<Currency>(currencies[1]);
   const [amountText, setAmountText] = useState('');
   const [manual, setManual] = useState(false);
   const [manualText, setManualText] = useState('');
-  const [onlineRate, setOnlineRate] = useState<{ text: string; date: string } | null>(null);
+  const [onlineRate, setOnlineRate] = useState<(CachedRate & { saved: boolean }) | null>(null);
+  const cache = useDeviceState('tools-please:rate:v1', initialRateCache, readRateCache);
+  const matchingCache = cache.value?.base === from.code && cache.value.quote === to.code ? cache.value : null;
   const [choosing, setChoosing] = useState<'from' | 'to' | null>(null);
   const [loading, setLoading] = useState(false);
   const [requestError, setRequestError] = useState('');
@@ -51,7 +56,11 @@ export function CurrencyConverter({ fontsLoaded }: { fontsLoaded: boolean }) {
     const timer = setTimeout(() => { timedOut = true; controller.abort(); }, 15000);
     try {
       const next = await getExchangeRate(from.code, to.code, controller.signal);
-      if (activeRequest.current === controller && !controller.signal.aborted) setOnlineRate(next);
+      if (activeRequest.current === controller && !controller.signal.aborted) {
+        const saved = { ...next, base: from.code, quote: to.code, fetchedAt: new Date().toISOString() };
+        setOnlineRate({ ...saved, saved: false });
+        cache.update(saved);
+      }
     } catch (cause) {
       if (activeRequest.current === controller) {
         setRequestError(timedOut ? 'Rate lookup timed out. Try again or use a manual rate.'
@@ -127,9 +136,16 @@ export function CurrencyConverter({ fontsLoaded }: { fontsLoaded: boolean }) {
           {loading ? <ActivityIndicator color={theme.accent} /> : <Text style={styles.buttonText}>{onlineRate ? 'Refresh rate' : 'Get latest rate'}</Text>}
         </Pressable>
         <Text style={styles.note}>On request, sends only the currency pair to Frankfurter (api.frankfurter.dev). Daily reference rates, not live bank quotes. No account or API key required.</Text>
+        {matchingCache && <Pressable accessibilityRole="button" accessibilityLabel="Use saved exchange rate"
+          disabled={loading} style={[styles.button, loading && styles.disabled]}
+          onPress={() => { setOnlineRate({ ...matchingCache, saved: true }); setRequestError(''); }}>
+          <Text style={styles.buttonText}>Use saved rate ({matchingCache.date})</Text>
+        </Pressable>}
+        {matchingCache && <Text style={styles.note}>Saved {matchingCache.base}/{matchingCache.quote} reference from {matchingCache.date}. Available without a rate-service connection; use explicitly, never as a silent fallback.</Text>}
       </>}
     </>}
     {!!requestError && <Text accessibilityRole="alert" style={styles.error}>{requestError}</Text>}
+    {!!cache.error && <Text accessibilityRole="alert" style={styles.error}>{cache.error}</Text>}
     {!!conversionError && <Text accessibilityRole="alert" style={styles.error}>{conversionError}</Text>}
     <View style={styles.result} accessibilityLiveRegion="polite">
       <Text style={styles.label}>Converted amount ({to.code})</Text>
@@ -139,10 +155,14 @@ export function CurrencyConverter({ fontsLoaded }: { fontsLoaded: boolean }) {
       </Text>
       {rate !== null && <Text style={styles.note}>1 {from.code} = {rateText} {to.code}</Text>}
       {!sameCurrency && !manual && onlineRate && <Text style={styles.note}>Frankfurter reference date: {onlineRate.date}</Text>}
+      {!sameCurrency && !manual && onlineRate?.saved && <Text style={styles.note}>Using a saved rate, not a fresh quote. Saved on {new Date(onlineRate.fetchedAt).toLocaleString()}.</Text>}
+      {!sameCurrency && !manual && onlineRate && rateIsOutdated(onlineRate) && <Text accessibilityRole="alert" style={styles.error}>
+        Outdated reference: the rate date or last fetch is over 24 hours old, or the device clock differs. Refresh when online.
+      </Text>}
       {sameCurrency && <Text style={styles.note}>Same currency; no exchange rate needed.</Text>}
       {!sameCurrency && manual && <Text style={styles.note}>Using your manually entered rate.</Text>}
       {!sameCurrency && !manual && !onlineRate && <Text style={styles.note}>Get a rate above or choose Manual rate.</Text>}
     </View>
-    <Text style={styles.note}>Rounded to the destination currency's minor unit. Estimates exclude fees and bank markups. Rates and amounts are not saved, and do not change your tip settings.</Text>
+    <Text style={styles.note}>Rounded to the destination currency's minor unit. Estimates exclude fees and bank markups. Only the last fetched rate, pair and dates are saved on this device; amounts and manual rates are not. Tip settings are unchanged. Offline browser startup is not guaranteed.</Text>
   </View>;
 }

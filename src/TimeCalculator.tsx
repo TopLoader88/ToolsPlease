@@ -1,45 +1,50 @@
-import { useRef, useState } from 'react';
-import { Keyboard, Pressable, Switch, Text, TextInput, View } from 'react-native';
-import { calculateWorkWeek, formatDuration, MAX_WORK_DAYS, type WorkDayInput } from './workTime';
+import { useRef, useState, type SetStateAction } from 'react';
+import { ActivityIndicator, Keyboard, Pressable, Switch, Text, TextInput, View } from 'react-native';
+import { formatDuration, MAX_WORK_DAYS } from './workTime';
 import { makeToolStyles } from './toolStyles';
-import { calculatorThemes } from './themes';
+import { useAppearance } from './appearance';
 import { TimeField } from './TimeField';
-
-interface Day {
-  id: number;
-  mode: 'times' | 'duration';
-  startText: string;
-  endText: string;
-  hoursText: string;
-  minutesText: string;
-  nextDay: boolean;
-  breaks: { id: number; text: string }[];
-}
+import { blankDay, copyDay, createWeek, dayDate, dayLabel, evaluateWeek, initialWeeks, localDate,
+  readWeeks, validDate, weekExport, type Day } from './savedWeeks';
+import { useDeviceState } from './useDeviceState';
+import { exportCsv, shareSummary } from './shareWeek';
+import { PayPanel } from './PayPanel';
 
 export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
   fontsLoaded: boolean;
   onScrollToOffset: (offset: number) => void;
 }) {
-  const theme = calculatorThemes.time;
+  const { themes } = useAppearance();
+  const theme = themes.time;
   const styles = makeToolStyles(fontsLoaded, theme);
-  const [days, setDays] = useState<Day[]>([{
-    id: 0, mode: 'times', startText: '9:00 AM', endText: '5:00 PM', hoursText: '', minutesText: '', nextDay: false, breaks: [],
-  }]);
+  const storage = useDeviceState('tools-please:weeks:v1', initialWeeks, readWeeks);
+  const savedWeek = storage.value.weeks.find(entry => entry.id === storage.value.activeId)!;
+  const days = savedWeek.days;
   const [selectedDay, setSelectedDay] = useState(0);
   const [saveNotice, setSaveNotice] = useState('');
-  const nextDayId = useRef(1);
-  const nextBreakId = useRef(1);
+  const [showHistory, setShowHistory] = useState(false);
+  const [newStart, setNewStart] = useState('');
+  const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [actionError, setActionError] = useState('');
+  const [sharing, setSharing] = useState(false);
   const dayEditorOffset = useRef(0);
   const weeklyTotalOffset = useRef(0);
   const day = days[selectedDay];
-  const week = calculateWorkWeek(days.map<WorkDayInput>(entry => {
-    const breaks = entry.breaks.map(item => item.text);
-    return entry.mode === 'duration'
-      ? { mode: 'duration', hoursText: entry.hoursText, minutesText: entry.minutesText, breaks }
-      : { mode: 'times', startText: entry.startText, endText: entry.endText, nextDay: entry.nextDay, breaks };
-  }));
+  const week = evaluateWeek(days);
   const { result, error, empty } = week.days[selectedDay];
   const emptyDays = week.days.filter(entry => entry.empty).length;
+
+  function setDays(next: SetStateAction<Day[]>) {
+    setSaveNotice('');
+    storage.update(current => ({ ...current, weeks: current.weeks.map(entry => entry.id === current.activeId
+      ? { ...entry, days: typeof next === 'function' ? next(entry.days) : next } : entry) }));
+  }
+
+  function patchWeek(patch: Partial<typeof savedWeek>) {
+    setSaveNotice('');
+    storage.update(current => ({ ...current,
+      weeks: current.weeks.map(entry => entry.id === current.activeId ? { ...entry, ...patch } : entry) }));
+  }
 
   function updateDay(patch: Partial<Day>) {
     setSaveNotice('');
@@ -51,28 +56,85 @@ export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
     setSelectedDay(index);
   }
 
+  async function share(csv: boolean) {
+    setActionError('');
+    setSharing(true);
+    try {
+      const output = weekExport(savedWeek);
+      if (csv) await exportCsv(output.csv, savedWeek.start);
+      else await shareSummary(output.text);
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : 'Could not share this week. Try again.');
+    } finally { setSharing(false); }
+  }
+
+  if (!storage.ready) return <ActivityIndicator accessibilityLabel="Loading saved weeks" color={theme.accent} />;
+
   return <View style={styles.content}>
     <Text accessibilityRole="header" style={styles.title}>Hours calculator</Text>
     <Text style={styles.note}>Add each day's hours. Your weekly total updates automatically.</Text>
+    <Text style={styles.label}>Week starts (YYYY-MM-DD)</Text>
+    <TextInput accessibilityLabel="Week start date" value={savedWeek.start} maxLength={10} placeholder="YYYY-MM-DD"
+      style={styles.input} onChangeText={start => patchWeek({ start })} />
+    {!validDate(savedWeek.start) && <Text accessibilityRole="alert" style={styles.error}>Enter a real date in YYYY-MM-DD format (1900 to 9998).</Text>}
+    <Pressable accessibilityRole="button" accessibilityLabel="Saved weeks and new week" style={styles.button}
+      accessibilityState={{ expanded: showHistory }} onPress={() => {
+        setShowHistory(!showHistory); setNewStart(dayDate(savedWeek.start, 7) || localDate()); setActionError('');
+      }}><Text style={styles.buttonText}>Saved weeks / Start new week</Text></Pressable>
+    {showHistory && <View style={styles.content}>
+      <Text style={styles.note}>Weeks stay on this device. Starting a new week keeps the old one; new weeks start blank.</Text>
+      {storage.value.weeks.map(entry => <View key={entry.id} style={styles.row}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Open week ${entry.start}`}
+          style={[styles.button, styles.grow, entry.id === savedWeek.id && styles.active]} onPress={() => {
+            selectDay(0); setDeleteId(null);
+            storage.update(current => ({ ...current, activeId: entry.id }));
+          }}><Text style={[styles.buttonText, entry.id === savedWeek.id && styles.activeText]}>Week of {entry.start || '(date needed)'}</Text></Pressable>
+        {storage.value.weeks.length > 1 && <Pressable accessibilityRole="button" accessibilityLabel={`Delete week ${entry.start}`}
+          style={styles.button} onPress={() => setDeleteId(entry.id)}><Text style={styles.buttonText}>Delete</Text></Pressable>}
+      </View>)}
+      {deleteId !== null && <View style={styles.content}>
+        <Text accessibilityRole="alert" style={styles.error}>Permanently delete this saved week from this device?</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Confirm delete week" style={styles.button} onPress={() => {
+          selectDay(0);
+          storage.update(current => {
+            const weeks = current.weeks.filter(entry => entry.id !== deleteId);
+            return { ...current, weeks, activeId: weeks.some(entry => entry.id === current.activeId) ? current.activeId : weeks[0].id };
+          });
+          setDeleteId(null);
+        }}><Text style={styles.buttonText}>Delete week permanently</Text></Pressable>
+        <Pressable accessibilityRole="button" style={styles.button} onPress={() => setDeleteId(null)}><Text style={styles.buttonText}>Cancel deletion</Text></Pressable>
+      </View>}
+      <Text style={styles.label}>New week starts (YYYY-MM-DD)</Text>
+      <TextInput accessibilityLabel="New week start date" value={newStart} maxLength={10}
+        onChangeText={setNewStart} style={styles.input} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Start new week" style={styles.button} onPress={() => {
+        if (!validDate(newStart)) { setActionError('Enter a real new-week date in YYYY-MM-DD format.'); return; }
+        if (storage.value.weeks.some(entry => entry.start === newStart)) { setActionError('That week is already saved. Open it above.'); return; }
+        const id = Math.max(...storage.value.weeks.map(entry => entry.id)) + 1;
+        const next = createWeek(id, newStart);
+        selectDay(0); setActionError(''); setShowHistory(false);
+        storage.update(current => ({ ...current, activeId: id, weeks: [...current.weeks, next] }));
+      }}><Text style={styles.buttonText}>Start new week (keep previous)</Text></Pressable>
+    </View>}
     <View style={styles.wrap}>
       {days.map((entry, index) => <Pressable key={entry.id} accessibilityRole="tab" accessibilityLabel={`Day ${index + 1}`}
         accessibilityState={{ selected: selectedDay === index }} onPress={() => selectDay(index)}
         style={[styles.button, styles.dayButton, selectedDay === index && styles.active]}>
-        <Text style={[styles.buttonText, selectedDay === index && styles.activeText]}>Day {index + 1}</Text>
+        <Text style={[styles.buttonText, selectedDay === index && styles.activeText]}>{dayLabel(savedWeek.start, entry.id)}</Text>
       </Pressable>)}
     </View>
     <Pressable accessibilityRole="button" accessibilityLabel="Add day" disabled={days.length === MAX_WORK_DAYS}
       style={[styles.button, days.length === MAX_WORK_DAYS && styles.disabled]} onPress={() => {
         if (days.length < MAX_WORK_DAYS) {
-          const id = nextDayId.current++;
-          setDays([...days, { id, mode: 'times', startText: '', endText: '', hoursText: '', minutesText: '', nextDay: false, breaks: [] }]);
+          const id = Array.from({ length: 7 }, (_, index) => index).find(value => !days.some(entry => entry.id === value))!;
+          setDays([...days, blankDay(id)]);
           selectDay(days.length);
         }
       }}>
       <Text style={styles.buttonText}>{days.length === MAX_WORK_DAYS ? '7 days added (maximum)' : '+ Add day'}</Text>
     </Pressable>
     <View style={styles.row} onLayout={event => { dayEditorOffset.current = event.nativeEvent.layout.y; }}>
-      <Text accessibilityRole="header" style={[styles.label, styles.grow]}>Day {selectedDay + 1}</Text>
+      <Text accessibilityRole="header" style={[styles.label, styles.grow]}>{dayLabel(savedWeek.start, day.id)}</Text>
       {days.length > 1 && <Pressable accessibilityRole="button" accessibilityLabel={`Remove day ${selectedDay + 1}`}
         style={styles.button} onPress={() => {
           setDays(current => current.filter((_, index) => index !== selectedDay));
@@ -81,6 +143,12 @@ export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
         <Text style={styles.buttonText}>Remove day</Text>
       </Pressable>}
     </View>
+    {selectedDay > 0 && <Pressable accessibilityRole="button" accessibilityLabel="Copy previous day"
+      disabled={!week.days[selectedDay - 1].result}
+      style={[styles.button, !week.days[selectedDay - 1].result && styles.disabled]}
+      onPress={() => updateDay(copyDay(days[selectedDay - 1], day))}>
+      <Text style={styles.buttonText}>Copy {dayLabel(savedWeek.start, days[selectedDay - 1].id)} into this day</Text>
+    </Pressable>}
     <View style={styles.row}>
       {(['times', 'duration'] as const).map(mode => <Pressable key={mode} accessibilityRole="radio"
         accessibilityLabel={mode === 'times' ? 'Start/end times' : 'Hours only'} accessibilityState={{ checked: day.mode === mode }}
@@ -131,21 +199,25 @@ export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
         </Pressable>
       </View>)}
       <Pressable accessibilityRole="button" accessibilityLabel="Add break" style={styles.button}
-        onPress={() => { const id = nextBreakId.current++; updateDay({ breaks: [...day.breaks, { id, text: '' }] }); }}>
+        onPress={() => { const id = Math.max(0, ...day.breaks.map(entry => entry.id)) + 1; updateDay({ breaks: [...day.breaks, { id, text: '' }] }); }}>
         <Text style={styles.buttonText}>+ Add break</Text>
       </Pressable>
     </View>
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {empty && <Text style={styles.note}>Enter times or choose Hours only to add this day.</Text>}
-    <Pressable accessibilityRole="button" accessibilityLabel="Save day and view weekly total" disabled={empty || !!error}
-      style={[styles.button, styles.active, (empty || !!error) && styles.disabled]} onPress={() => {
+    <Pressable accessibilityRole="button" accessibilityLabel="Save day and view weekly total" disabled={empty || !!error || storage.saving}
+      style={[styles.button, styles.active, (empty || !!error || storage.saving) && styles.disabled]} onPress={async () => {
         Keyboard.dismiss();
-        setSaveNotice(`Day ${selectedDay + 1} saved for this session.`);
-        onScrollToOffset(weeklyTotalOffset.current);
+        try {
+          await storage.save(storage.value);
+          setSaveNotice('Week saved on this device.');
+          onScrollToOffset(weeklyTotalOffset.current);
+        } catch { setSaveNotice(''); }
       }}>
       <Text style={[styles.buttonText, styles.activeText]}>Save day & view weekly total</Text>
     </Pressable>
-    <Text style={styles.note}>Entries stay in this session only.</Text>
+    <Text style={styles.note}>{storage.saving ? 'Saving on this device...' : 'Changes save automatically on this device. Clearing app/site data removes saved weeks.'}</Text>
+    {!!storage.error && <Text accessibilityRole="alert" style={styles.error}>{storage.error}</Text>}
     <View style={styles.result} accessibilityLiveRegion="polite">
       <Text style={styles.label}>Day {selectedDay + 1} total after breaks</Text>
       <Text accessibilityLabel={empty ? `No hours entered for day ${selectedDay + 1}`
@@ -177,12 +249,26 @@ export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
           selectDay(index);
           onScrollToOffset(dayEditorOffset.current);
         }} style={styles.option}>
-        <Text style={styles.text}>Day {index + 1}</Text>
+        <Text style={styles.text}>{dayLabel(savedWeek.start, days[index].id)}</Text>
         <Text style={entry.empty ? styles.note : entry.result ? styles.buttonText : styles.error}>
           {entry.empty ? 'Add hours' : entry.result ? formatDuration(entry.result.worked) : 'Needs attention'}
         </Text>
       </Pressable>)}
     </View>
-    <Text style={styles.note}>Use AM/PM or 24-hour times (HH:mm). Calculates wall-clock time for shifts up to 24 hours, without date, daylight-saving, or time-zone adjustments.</Text>
+    <View style={styles.row}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Share weekly summary" disabled={sharing}
+        style={[styles.button, styles.grow, sharing && styles.disabled]} onPress={() => { void share(false); }}>
+        <Text style={styles.buttonText}>Share summary</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Export weekly CSV" disabled={sharing}
+        style={[styles.button, styles.grow, sharing && styles.disabled]} onPress={() => { void share(true); }}>
+        <Text style={styles.buttonText}>Export CSV</Text>
+      </Pressable>
+    </View>
+    <Text style={styles.note}>Share opens device sharing, or copies the summary when browser sharing is unavailable. CSV includes exact minutes and rounded decimal hours.</Text>
+    {!!actionError && <Text accessibilityRole="alert" style={styles.error}>{actionError}</Text>}
+    <PayPanel fontsLoaded={fontsLoaded} settings={savedWeek.pay} onChange={patch => patchWeek({ pay: { ...savedWeek.pay, ...patch } })}
+      minutes={week.totals ? week.days.map(entry => entry.result?.worked ?? 0) : null} />
+    <Text style={styles.note}>Dates label entries only. Shifts use wall-clock time up to 24 hours, without daylight-saving or time-zone adjustments.</Text>
   </View>;
 }
