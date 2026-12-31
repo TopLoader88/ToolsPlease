@@ -3,7 +3,7 @@
 | Device | Open or download |
 | --- | --- |
 | iPhone / iPad / browser | [Open Tools, Please](https://TopLoader88.github.io/ToolsPlease/) |
-| Android | [Download Tools, Please v1.2.1 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/v1.2.1/tools-please-android.apk) |
+| Android | [Download Tools, Please v1.3.0 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/v1.3.0/tools-please-android.apk) |
 | StockForge - Android local preview | [Download StockForge v1.13.0 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/stockforge-v1.13.0-local/StockForge-v1.13.0-local-android.apk) |
 
 ## iPhone
@@ -16,8 +16,8 @@ Refresh or reopen it to load updates.
 ## Android
 
 Download `tools-please-android.apk`, open it, and allow installation from your browser when Android asks.
-This preview uses test signing, not production store signing. Version 1.2.1 includes complete hours/pay-settings
-JSON backups, previewed restore as additional weeks, and retained cache files for reliable Android sharing.
+This preview uses test signing, not production store signing. Version 1.3.0 adds multi-step undo for day
+removals and shift copies, seven-day history date ranges, and distinguishable restored copies.
 The installed app name is **Tools, Please**.
 
 The Android package ID is unchanged, so this can update the earlier preview when signing matches.

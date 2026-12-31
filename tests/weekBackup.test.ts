@@ -31,11 +31,24 @@ test('restore adds independent copies, preserves current selection and never ove
   assert.equal(merged.activeId, current.activeId);
   assert.deepEqual(merged.weeks.slice(0, 2), current.weeks);
   assert.deepEqual(merged.weeks.slice(2).map(week => week.id), [18, 19]);
+  assert.ok(merged.weeks.slice(2).every(week => week.restored === true));
+  assert.deepEqual(readBackup(createBackup(merged)).library, merged);
   assert.deepEqual(merged.weeks.map(week => week.start), ['2026-12-28', '', '2026-12-28', '']);
   merged.weeks[2].days[2].breaks[0].text = '30';
   assert.equal(backup.library.weeks[0].days[2].breaks[0].text, '');
   assert.equal(current.weeks[0].days[2].breaks[0].text, '');
   assert.equal(mergeBackup(merged, backup).weeks.length, 6);
+});
+
+test('legacy backups remain compatible and malformed copy markers are rejected', () => {
+  const original = sample();
+  assert.deepEqual(readBackup(createBackup(original)).library, original);
+  const marked = sample();
+  marked.weeks[0].restored = true;
+  assert.deepEqual(readBackup(createBackup(marked)).library, marked);
+  const invalid = JSON.parse(createBackup(marked));
+  invalid.library.weeks[0].restored = 'yes';
+  assert.throws(() => readBackup(JSON.stringify(invalid)), /invalid saved-week/);
 });
 
 test('only hours/pay schema fields are exported and restored; unrelated data is excluded', () => {

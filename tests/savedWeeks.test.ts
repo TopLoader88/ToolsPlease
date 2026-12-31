@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { blankDay, copyDay, createWeek, dayDate, dayLabel, evaluateWeek, initialWeeks, readWeeks, validDate, weekExport } from '../src/savedWeeks';
+import { blankDay, copyDay, createWeek, dayDate, dayLabel, evaluateWeek, initialWeeks, readWeeks, validDate, weekExport, weekHistoryLabel, weekRange } from '../src/savedWeeks';
 
 test('saved history restores modes, unfinished edits, zero hours, pay settings and active week', () => {
   const first = createWeek(1, '2026-12-28', true);
@@ -29,6 +29,29 @@ test('calendar labels cross year and leap-day boundaries without local timezone 
   assert.equal(validDate('2027-02-29'), false);
   assert.equal(validDate('2026-13-01'), false);
   assert.equal(dayDate('', 1), '');
+});
+
+test('week history shows full seven-day ranges across month, leap-day and year boundaries', () => {
+  assert.equal(weekRange('2027-01-04'), 'Jan 4 - Jan 10, 2027');
+  assert.equal(weekRange('2028-02-28'), 'Feb 28 - Mar 5, 2028');
+  assert.equal(weekRange('2026-12-28'), 'Dec 28, 2026 - Jan 3, 2027');
+  assert.equal(weekRange(''), 'Date needed');
+  assert.equal(weekRange('2027-02-29'), 'Date needed');
+});
+
+test('restored and legacy same-date entries have distinct labels without guessing old provenance', () => {
+  const original = createWeek(0, '2026-12-28');
+  const oldDuplicate = createWeek(1, original.start);
+  const restored = { ...createWeek(2, original.start), restored: true };
+  const weeks = [original, oldDuplicate, restored];
+  assert.equal(weekHistoryLabel(original, [original]), weekRange(original.start));
+  assert.match(weekHistoryLabel(original, weeks), /Saved entry 1/);
+  assert.match(weekHistoryLabel(oldDuplicate, weeks), /Saved entry 2/);
+  const restoredLabel = weekHistoryLabel(restored, weeks);
+  assert.match(restoredLabel, /Restored copy 3/);
+  assert.equal(weekHistoryLabel(restored, [restored]), restoredLabel);
+  assert.equal(new Set(weeks.map(week => weekHistoryLabel(week, weeks))).size, 3);
+  assert.match(weekHistoryLabel({ ...restored, start: '' }, weeks), /Date needed.*Restored copy 3/);
 });
 
 test('copying a shift retains the destination date slot and independently editable breaks', () => {

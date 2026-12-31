@@ -26,6 +26,7 @@ export interface PaySettings {
 export interface SavedWeek {
   id: number;
   start: string;
+  restored?: boolean;
   days: Day[];
   pay: PaySettings;
 }
@@ -60,6 +61,22 @@ export function dayLabel(start: string, offset: number) {
   }) : `Day ${offset + 1}`;
 }
 
+export function weekRange(start: string) {
+  if (!validDate(start)) return 'Date needed';
+  const first = new Date(`${start}T12:00:00Z`);
+  const last = new Date(`${dayDate(start, 6)}T12:00:00Z`);
+  const format = (date: Date, year: boolean) => date.toLocaleDateString('en-US', {
+    month: 'short', day: 'numeric', ...(year ? { year: 'numeric' as const } : {}), timeZone: 'UTC',
+  });
+  return `${format(first, first.getUTCFullYear() !== last.getUTCFullYear())} - ${format(last, true)}`;
+}
+
+export function weekHistoryLabel(week: SavedWeek, weeks: readonly SavedWeek[]) {
+  const suffix = week.restored ? `Restored copy ${week.id + 1}`
+    : weeks.some(entry => entry.id !== week.id && entry.start === week.start) ? `Saved entry ${week.id + 1}` : '';
+  return `${weekRange(week.start)}${suffix ? ` (${suffix})` : ''}`;
+}
+
 export function blankDay(id: number, opening = false): Day {
   return { id, mode: 'times', startText: opening ? '9:00 AM' : '', endText: opening ? '5:00 PM' : '',
     hoursText: '', minutesText: '', nextDay: false, breaks: [] };
@@ -91,6 +108,7 @@ function isDay(value: unknown): value is Day {
 
 function isWeek(value: unknown): value is SavedWeek {
   if (!isRecord(value) || !Number.isSafeInteger(value.id) || Number(value.id) < 0
+    || (value.restored !== undefined && typeof value.restored !== 'boolean')
     || typeof value.start !== 'string' || !Array.isArray(value.days) || value.days.length < 1 || value.days.length > 7
     || !value.days.every(isDay) || new Set(value.days.map(day => day.id)).size !== value.days.length
     || !isRecord(value.pay)) return false;

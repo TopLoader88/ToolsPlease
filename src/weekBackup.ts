@@ -14,6 +14,7 @@ function cleanLibrary(library: WeekLibrary): WeekLibrary {
     activeId: library.activeId,
     weeks: library.weeks.map(week => ({
       id: week.id, start: week.start,
+      ...(week.restored !== undefined ? { restored: week.restored } : {}),
       days: week.days.map(day => ({
         id: day.id, mode: day.mode, startText: day.startText, endText: day.endText,
         hoursText: day.hoursText, minutesText: day.minutesText, nextDay: day.nextDay,
@@ -63,6 +64,6 @@ export function mergeBackup(current: WeekLibrary, backup: WeekBackup): WeekLibra
   if (id > Number.MAX_SAFE_INTEGER - backup.library.weeks.length) {
     throw new Error('Cannot assign IDs to the restored weeks. Nothing was restored.');
   }
-  const copies = cleanLibrary(backup.library).weeks.map(week => ({ ...week, id: ++id }));
+  const copies = cleanLibrary(backup.library).weeks.map(week => ({ ...week, id: ++id, restored: true }));
   return { version: 1, activeId: current.activeId, weeks: [...current.weeks, ...copies] };
 }

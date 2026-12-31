@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useAppearance } from './appearance';
 import { exportBackupFile, pickBackupFile } from './backupFiles';
-import { localDate, type WeekLibrary } from './savedWeeks';
+import { localDate, weekHistoryLabel, type WeekLibrary } from './savedWeeks';
 import { makeToolStyles } from './toolStyles';
 import { createBackup, readBackup, type WeekBackup } from './weekBackup';
 
@@ -51,7 +51,7 @@ export function BackupPanel({ library, fontsLoaded, onRestore }: {
       <Text style={styles.text}>{preview.library.weeks.length} saved {preview.library.weeks.length === 1 ? 'week' : 'weeks'} will be added.</Text>
       <Text style={styles.note}>All existing weeks stay unchanged. Matching dates are added as separate copies, not merged or overwritten. Importing the same file again creates more copies. Your current week stays selected.</Text>
       {preview.library.weeks.slice(0, 10).map(week => <Text key={week.id} style={styles.text}>
-        Week of {week.start || '(unfinished date)'}: {week.days.length} {week.days.length === 1 ? 'day' : 'days'}{week.pay.enabled ? ', pay estimate enabled' : ''}
+        {weekHistoryLabel(week, preview.library.weeks)}: {week.days.length} {week.days.length === 1 ? 'day' : 'days'}{week.pay.enabled ? ', pay estimate enabled' : ''}
       </Text>)}
       {preview.library.weeks.length > 10 && <Text style={styles.note}>And {preview.library.weeks.length - 10} more weeks.</Text>}
       <Pressable accessibilityRole="button" accessibilityLabel="Confirm restore as additional weeks" disabled={busy}

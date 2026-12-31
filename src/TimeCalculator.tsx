@@ -4,13 +4,14 @@ import { formatDuration, MAX_WORK_DAYS } from './workTime';
 import { makeToolStyles } from './toolStyles';
 import { useAppearance } from './appearance';
 import { TimeField } from './TimeField';
-import { blankDay, copyDay, createWeek, dayDate, dayLabel, evaluateWeek, initialWeeks, localDate,
-  readWeeks, validDate, weekExport, type Day } from './savedWeeks';
+import { blankDay, createWeek, dayDate, dayLabel, evaluateWeek, initialWeeks, localDate,
+  readWeeks, validDate, weekExport, weekHistoryLabel, type Day } from './savedWeeks';
 import { useDeviceState } from './useDeviceState';
 import { exportCsv, shareSummary } from './shareWeek';
 import { PayPanel } from './PayPanel';
 import { BackupPanel } from './BackupPanel';
 import { mergeBackup } from './weekBackup';
+import { editDays, type DayUndo } from './dayUndo';
 
 export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
   fontsLoaded: boolean;
@@ -30,17 +31,29 @@ export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
   const [actionError, setActionError] = useState('');
   const [sharing, setSharing] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  const [undoHistory, setUndoHistory] = useState<Record<number, DayUndo[]>>({});
   const dayEditorOffset = useRef(0);
   const weeklyTotalOffset = useRef(0);
   const day = days[selectedDay];
   const week = evaluateWeek(days);
   const { result, error, empty } = week.days[selectedDay];
   const emptyDays = week.days.filter(entry => entry.empty).length;
+  const history = undoHistory[savedWeek.id] ?? [];
+  const latestUndo = history[history.length - 1];
 
-  function setDays(next: SetStateAction<Day[]>) {
+  function setDays(next: SetStateAction<Day[]>, keepHistory = false) {
     setSaveNotice('');
+    if (!keepHistory) setUndoHistory(current => ({ ...current, [savedWeek.id]: [] }));
     storage.update(current => ({ ...current, weeks: current.weeks.map(entry => entry.id === current.activeId
       ? { ...entry, days: typeof next === 'function' ? next(entry.days) : next } : entry) }));
+  }
+
+  function applyDayAction(action: 'remove' | 'copy' | 'undo') {
+    Keyboard.dismiss();
+    const next = editDays({ days, selectedDay, history }, action);
+    setDays(next.days, true);
+    setUndoHistory(current => ({ ...current, [savedWeek.id]: next.history }));
+    selectDay(next.selectedDay);
   }
 
   function patchWeek(patch: Partial<typeof savedWeek>) {
@@ -87,21 +100,27 @@ export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
     {showHistory && <View style={styles.content}>
       <Text style={styles.note}>Weeks stay on this device. Starting a new week keeps the old one; new weeks start blank.</Text>
       {storage.value.weeks.map(entry => <View key={entry.id} style={styles.row}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Open week ${entry.start}`}
+        <Pressable accessibilityRole="button" accessibilityLabel={`Open ${weekHistoryLabel(entry, storage.value.weeks)}`}
+          accessibilityState={{ selected: entry.id === savedWeek.id }}
           style={[styles.button, styles.grow, entry.id === savedWeek.id && styles.active]} onPress={() => {
             selectDay(0); setDeleteId(null);
             storage.update(current => ({ ...current, activeId: entry.id }));
-          }}><Text style={[styles.buttonText, entry.id === savedWeek.id && styles.activeText]}>Week of {entry.start || '(date needed)'}</Text></Pressable>
-        {storage.value.weeks.length > 1 && <Pressable accessibilityRole="button" accessibilityLabel={`Delete week ${entry.start}`}
+          }}><Text style={[styles.buttonText, entry.id === savedWeek.id && styles.activeText]}>{weekHistoryLabel(entry, storage.value.weeks)}</Text></Pressable>
+        {storage.value.weeks.length > 1 && <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${weekHistoryLabel(entry, storage.value.weeks)}`}
           style={styles.button} onPress={() => setDeleteId(entry.id)}><Text style={styles.buttonText}>Delete</Text></Pressable>}
       </View>)}
       {deleteId !== null && <View style={styles.content}>
-        <Text accessibilityRole="alert" style={styles.error}>Permanently delete this saved week from this device?</Text>
+        <Text accessibilityRole="alert" style={styles.error}>Permanently delete {weekHistoryLabel(storage.value.weeks.find(entry => entry.id === deleteId)!, storage.value.weeks)} from this device?</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Confirm delete week" style={styles.button} onPress={() => {
           selectDay(0);
           storage.update(current => {
             const weeks = current.weeks.filter(entry => entry.id !== deleteId);
             return { ...current, weeks, activeId: weeks.some(entry => entry.id === current.activeId) ? current.activeId : weeks[0].id };
+          });
+          setUndoHistory(current => {
+            const next = { ...current };
+            delete next[deleteId];
+            return next;
           });
           setDeleteId(null);
         }}><Text style={styles.buttonText}>Delete week permanently</Text></Pressable>
@@ -118,6 +137,13 @@ export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
         selectDay(0); setActionError(''); setShowHistory(false);
         storage.update(current => ({ ...current, activeId: id, weeks: [...current.weeks, next] }));
       }}><Text style={styles.buttonText}>Start new week (keep previous)</Text></Pressable>
+    </View>}
+    {latestUndo && <View style={styles.result}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Undo day ${latestUndo.action}`} style={styles.button}
+        onPress={() => applyDayAction('undo')}>
+        <Text style={styles.buttonText}>Undo {latestUndo.action === 'removal' ? 'removed day' : 'copied shift'} ({history.length} available)</Text>
+      </Pressable>
+      <Text style={styles.note}>Undo removals and copies in reverse order for this week. Editing day inputs or adding a day clears this week's undo history. Undo history ends when the app reloads.</Text>
     </View>}
     <View style={styles.wrap}>
       {days.map((entry, index) => <Pressable key={entry.id} accessibilityRole="tab" accessibilityLabel={`Day ${index + 1}`}
@@ -139,17 +165,14 @@ export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
     <View style={styles.row} onLayout={event => { dayEditorOffset.current = event.nativeEvent.layout.y; }}>
       <Text accessibilityRole="header" style={[styles.label, styles.grow]}>{dayLabel(savedWeek.start, day.id)}</Text>
       {days.length > 1 && <Pressable accessibilityRole="button" accessibilityLabel={`Remove day ${selectedDay + 1}`}
-        style={styles.button} onPress={() => {
-          setDays(current => current.filter((_, index) => index !== selectedDay));
-          selectDay(0);
-        }}>
+        style={styles.button} onPress={() => applyDayAction('remove')}>
         <Text style={styles.buttonText}>Remove day</Text>
       </Pressable>}
     </View>
     {selectedDay > 0 && <Pressable accessibilityRole="button" accessibilityLabel="Copy previous day"
       disabled={!week.days[selectedDay - 1].result}
       style={[styles.button, !week.days[selectedDay - 1].result && styles.disabled]}
-      onPress={() => updateDay(copyDay(days[selectedDay - 1], day))}>
+      onPress={() => applyDayAction('copy')}>
       <Text style={styles.buttonText}>Copy {dayLabel(savedWeek.start, days[selectedDay - 1].id)} into this day</Text>
     </Pressable>}
     <View style={styles.row}>
