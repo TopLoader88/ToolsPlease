@@ -4,7 +4,7 @@
 | --- | --- |
 | iPhone / iPad / browser | [Open Tools, Please](https://TopLoader88.github.io/ToolsPlease/) |
 | Android | [Download Tools, Please v1.3.0 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/v1.3.0/tools-please-android.apk) |
-| StockForge - Android local preview | [Download StockForge v1.14.0 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/stockforge-v1.14.0-local/StockForge-v1.14.0-local-android.apk) |
+| StockForge - Android local preview | [Download StockForge v1.15.0 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/stockforge-v1.15.0-local/StockForge-v1.15.0-local-android.apk) |
 
 ## iPhone
 
@@ -23,10 +23,10 @@ The installed app name is **Tools, Please**.
 The Android package ID is unchanged, so this can update the earlier preview when signing matches.
 Older release downloads retain their original filenames.
 
-## StockForge v1.14.0 local Android preview
+## StockForge v1.15.0 local Android preview
 
 StockForge is a separate food-inventory app, not an update to the calculator.
-Download `StockForge-v1.14.0-local-android.apk` using the table above. Android 7+ is
+Download `StockForge-v1.15.0-local-android.apk` using the table above. Android 7+ is
 required. This is a test-signed preview, not a Play Store production release.
 
 Manual food entry, locations/shelves, expiration tracking, shopping, reviewed
@@ -36,7 +36,7 @@ computer is needed after installation. Optional household pairing uses a private
 
 **Handwriting OCR is experimental.** It can miss lines and misread product
 names, shorthand, quantities, locations and dates. Check and correct every
-draft before saving. Version 1.14.0 adds widgets, offline English speech with an optional model, QR storage labels, cooking mode, shopping predictions, backups and GitHub recovery. Back up and update both phones before syncing. Check More > About for Build 25.
+draft before saving. Version 1.15.0 adds direct sync from Shopping, home stock checks, editing quantities, partial checkout and review of shared purchases entered twice. Back up and update both phones before syncing. Check More > About for Build 26.
 Compare PDF line previews and confirm each section before saving.
 Your personal PDF, photos and inventory are not included in this download.
 
