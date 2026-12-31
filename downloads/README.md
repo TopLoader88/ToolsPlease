@@ -4,7 +4,7 @@
 | --- | --- |
 | iPhone / iPad / browser | [Open Tools, Please](https://TopLoader88.github.io/ToolsPlease/) |
 | Android | [Download Tools, Please v1.1.0 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/v1.1.0/tools-please-android.apk) |
-| StockForge - Android local preview | [Download StockForge v1.11.0 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/stockforge-v1.11.0-local/StockForge-v1.11.0-local-android.apk) |
+| StockForge - Android local preview | [Download StockForge v1.12.0 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/stockforge-v1.12.0-local/StockForge-v1.12.0-local-android.apk) |
 
 ## iPhone
 
@@ -23,10 +23,10 @@ The installed app name is **Tools, Please**.
 The Android package ID is unchanged, so this can update the earlier preview when signing matches.
 Older release downloads retain their original filenames.
 
-## StockForge v1.11.0 local Android preview
+## StockForge v1.12.0 local Android preview
 
 StockForge is a separate food-inventory app, not an update to the calculator.
-Download `StockForge-v1.11.0-local-android.apk` using the table above. Android 7+ is
+Download `StockForge-v1.12.0-local-android.apk` using the table above. Android 7+ is
 required. This is a test-signed preview, not a Play Store production release.
 
 Manual food entry, locations/shelves, expiration tracking, shopping, reviewed
@@ -36,7 +36,7 @@ computer is needed after installation. Optional household pairing uses a private
 
 **Handwriting OCR is experimental.** It can miss lines and misread product
 names, shorthand, quantities, locations and dates. Check and correct every
-draft before saving. Version 1.11.0 adds Sync Now, automatic merging of independent edits, conflict review and a pre-sync recovery copy. Back up and update both phones before syncing. Check More > About for Build 22.
+draft before saving. Version 1.12.0 adds reminder times, printed date scanning, dinner suggestions, shopping mode, waste history, duplicate review and ten pre-sync recovery copies. Back up and update both phones before syncing. Check More > About for Build 23.
 Compare PDF line previews and confirm each section before saving.
 Your personal PDF, photos and inventory are not included in this download.
 
