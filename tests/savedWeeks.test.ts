@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { blankDay, copyDay, createWeek, dayDate, dayLabel, evaluateWeek, initialWeeks, readWeeks, validDate, weekExport, weekHistoryLabel, weekRange } from '../src/savedWeeks';
+import { addWeek, blankDay, copyDay, createWeek, dayDate, dayLabel, evaluateWeek, initialWeeks, readWeeks, validDate, weekExport, weekHistory, weekHistoryLabel, weekRange } from '../src/savedWeeks';
 
 test('saved history restores modes, unfinished edits, zero hours, pay settings and active week', () => {
   const first = createWeek(1, '2026-12-28', true);
@@ -52,6 +52,81 @@ test('restored and legacy same-date entries have distinct labels without guessin
   assert.equal(weekHistoryLabel(restored, [restored]), restoredLabel);
   assert.equal(new Set(weeks.map(week => weekHistoryLabel(week, weeks))).size, 3);
   assert.match(weekHistoryLabel({ ...restored, start: '' }, weeks), /Date needed.*Restored copy 3/);
+});
+
+test('history searches full labels and ISO endpoints without losing duplicate identity or mutating saved order', () => {
+  const weeks = [
+    createWeek(0, '2026-12-28'), createWeek(1, '2027-01-04'),
+    { ...createWeek(2, '2026-12-28'), restored: true }, createWeek(3, ''), createWeek(4, 'unfinished'),
+  ];
+  assert.deepEqual(weekHistory(weeks).map(entry => entry.week.id), [1, 2, 0, 4, 3]);
+  assert.deepEqual(weekHistory(weeks, '  RESTORED COPY 3 ').map(entry => entry.week.id), [2]);
+  assert.equal(weekHistory(weeks, 'Saved entry 1')[0].label, weekHistoryLabel(weeks[0], weeks));
+  assert.deepEqual(weekHistory(weeks, '2027-01-03').map(entry => entry.week.id), [2, 0]);
+  assert.deepEqual(weekHistory(weeks, 'jan').map(entry => entry.week.id), [1, 2, 0]);
+  assert.deepEqual(weekHistory(weeks, 'Date needed').map(entry => entry.week.id), [4, 3]);
+  assert.deepEqual(weekHistory(weeks, '2030'), []);
+  assert.deepEqual(weeks.map(week => week.id), [0, 1, 2, 3, 4]);
+});
+
+test('history summaries distinguish blank, entered zero, net hours and invalid entries without partial totals', () => {
+  const blank = createWeek(0, '2026-12-28');
+  const zero = createWeek(1, blank.start);
+  zero.days = [{ ...blankDay(0), mode: 'duration', hoursText: '0' }, blankDay(1)];
+  const worked = createWeek(2, blank.start, true);
+  worked.days[0].breaks = [{ id: 1, text: '17' }];
+  worked.days.push({ ...blankDay(2), mode: 'duration', hoursText: '2', minutesText: '30' }, blankDay(5));
+  const invalid = createWeek(3, blank.start, true);
+  invalid.days.push({ ...blankDay(2), startText: '9am' });
+  const summaries = weekHistory([blank, zero, worked, invalid]);
+  assert.equal(summaries.find(entry => entry.week.id === 0)?.summary, 'No hours entered');
+  assert.equal(summaries.find(entry => entry.week.id === 1)?.summary, '0h 0m net - 1 entered day');
+  assert.equal(summaries.find(entry => entry.week.id === 2)?.summary, '10h 13m net - 2 entered days');
+  assert.equal(summaries.find(entry => entry.week.id === 3)?.summary, 'Needs attention - incomplete or invalid hours');
+});
+
+test('copying a week changes dates and identity while deeply preserving independent inputs, pay and goals', () => {
+  const source = { ...createWeek(7, '2026-12-28', true), restored: true,
+    goal: { enabled: true, hours: '40', minutes: '15' } };
+  source.days[0].breaks = [{ id: 3, text: '30' }];
+  source.days.push({ ...blankDay(2), mode: 'duration', hoursText: '0' }, { ...blankDay(5), startText: '10am' });
+  source.pay.enabled = true;
+  source.pay.rate = '20';
+  const library = { version: 1 as const, activeId: 7, weeks: [source, createWeek(11, '2027-01-11')] };
+  const original = JSON.stringify(library);
+  const result = addWeek(library, '2027-01-04', true);
+  const copied = result.weeks[2];
+  assert.equal(result.activeId, 12);
+  assert.equal(copied.id, 12);
+  assert.equal(copied.start, '2027-01-04');
+  assert.equal(copied.restored, undefined);
+  assert.deepEqual(copied.days, source.days);
+  assert.deepEqual(copied.pay, source.pay);
+  assert.deepEqual(copied.goal, source.goal);
+  assert.equal(evaluateWeek(copied.days).totals, null);
+  assert.equal(dayDate(copied.start, copied.days[2].id), '2027-01-09');
+  copied.days[0].breaks[0].text = '60';
+  copied.pay.rate = '25';
+  copied.goal!.hours = '32';
+  assert.equal(JSON.stringify(library), original);
+  assert.deepEqual(readWeeks(JSON.stringify(result)), result);
+  const blank = addWeek(library, '2027-01-04').weeks[2];
+  assert.deepEqual(blank.days, [blankDay(0)]);
+  assert.equal(blank.pay.enabled, false);
+  assert.equal(blank.pay.rate, '');
+  assert.equal(blank.goal, undefined);
+});
+
+test('new weeks reject duplicate dates, invalid dates and ID overflow without changing existing data', () => {
+  const library = { version: 1 as const, activeId: 0, weeks: [createWeek(0, '2026-12-28')] };
+  const original = JSON.stringify(library);
+  for (const copy of [false, true]) {
+    assert.throws(() => addWeek(library, '2027-02-29', copy), /real new-week date/);
+    assert.throws(() => addWeek(library, library.weeks[0].start, copy), /already saved/);
+    assert.throws(() => addWeek({ ...library, activeId: 99 }, '2027-01-04', copy), /could not be found/);
+    assert.throws(() => addWeek({ ...library, weeks: [createWeek(Number.MAX_SAFE_INTEGER, '2026-12-28')] }, '2027-01-04', copy), /assign an ID/);
+  }
+  assert.equal(JSON.stringify(library), original);
 });
 
 test('copying a shift retains the destination date slot and independently editable breaks', () => {

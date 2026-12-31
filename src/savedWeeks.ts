@@ -78,6 +78,42 @@ export function weekHistoryLabel(week: SavedWeek, weeks: readonly SavedWeek[]) {
   return `${weekRange(week.start)}${suffix ? ` (${suffix})` : ''}`;
 }
 
+export function weekHistory(weeks: readonly SavedWeek[], query = '') {
+  const search = query.trim().toLowerCase();
+  return weeks.map(week => {
+    const label = weekHistoryLabel(week, weeks);
+    const evaluation = evaluateWeek(week.days);
+    const entered = evaluation.days.filter(day => !day.empty).length;
+    const summary = !evaluation.totals ? 'Needs attention - incomplete or invalid hours'
+      : entered === 0 ? 'No hours entered'
+        : `${formatDuration(evaluation.totals.worked)} net - ${entered} entered ${entered === 1 ? 'day' : 'days'}`;
+    return { week, label, summary };
+  }).filter(({ week, label }) => !search
+    || `${label} ${week.start} ${dayDate(week.start, 6)}`.toLowerCase().includes(search))
+    .sort((a, b) => {
+      const first = validDate(a.week.start) ? a.week.start : '';
+      const second = validDate(b.week.start) ? b.week.start : '';
+      return first === second ? b.week.id - a.week.id : first < second ? 1 : -1;
+    });
+}
+
+export function addWeek(library: WeekLibrary, start: string, copyCurrent = false): WeekLibrary {
+  if (!validDate(start)) throw new Error('Enter a real new-week date in YYYY-MM-DD format (1900 to 9998).');
+  if (library.weeks.some(week => week.start === start)) {
+    throw new Error('That week is already saved. Clear the search and open it in saved weeks.');
+  }
+  const maximum = library.weeks.reduce((id, week) => Math.max(id, week.id), -1);
+  if (maximum >= Number.MAX_SAFE_INTEGER) throw new Error('Cannot assign an ID to a new week. Nothing was added.');
+  const id = maximum + 1;
+  const source = library.weeks.find(week => week.id === library.activeId);
+  if (!source) throw new Error('The current week could not be found. Nothing was added.');
+  const next: SavedWeek = copyCurrent ? {
+    id, start, days: source.days.map(day => copyDay(day, day)), pay: { ...source.pay },
+    ...(source.goal ? { goal: { ...source.goal } } : {}),
+  } : createWeek(id, start);
+  return { version: 1, activeId: id, weeks: [...library.weeks, next] };
+}
+
 export function blankDay(id: number, opening = false): Day {
   return { id, mode: 'times', startText: opening ? '9:00 AM' : '', endText: opening ? '5:00 PM' : '',
     hoursText: '', minutesText: '', nextDay: false, breaks: [] };

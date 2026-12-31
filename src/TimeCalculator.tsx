@@ -4,8 +4,8 @@ import { formatDuration, MAX_WORK_DAYS, parseWeeklyGoal } from './workTime';
 import { makeToolStyles } from './toolStyles';
 import { useAppearance } from './appearance';
 import { TimeField } from './TimeField';
-import { blankDay, createWeek, dayDate, dayLabel, evaluateWeek, initialWeeks, localDate,
-  readWeeks, validDate, weekExport, weekHistoryLabel, type Day } from './savedWeeks';
+import { addWeek, blankDay, dayDate, dayLabel, evaluateWeek, initialWeeks, localDate,
+  readWeeks, validDate, weekExport, weekHistory, weekHistoryLabel, weekRange, type Day } from './savedWeeks';
 import { useDeviceState } from './useDeviceState';
 import { exportCsv, shareSummary } from './shareWeek';
 import { PayPanel } from './PayPanel';
@@ -28,6 +28,10 @@ export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
   const [saveNotice, setSaveNotice] = useState('');
   const [showHistory, setShowHistory] = useState(false);
   const [newStart, setNewStart] = useState('');
+  const [historySearch, setHistorySearch] = useState('');
+  const [copyPreview, setCopyPreview] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [weekNotice, setWeekNotice] = useState('');
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [actionError, setActionError] = useState('');
   const [sharing, setSharing] = useState(false);
@@ -35,6 +39,13 @@ export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
   const [undoHistory, setUndoHistory] = useState<Record<number, DayUndo[]>>({});
   const dayEditorOffset = useRef(0);
   const weeklyTotalOffset = useRef(0);
+
+  if (!storage.ready) return <ActivityIndicator accessibilityLabel="Loading saved weeks" color={theme.accent} />;
+  if (creating) return <View style={styles.content} accessibilityState={{ busy: true }}>
+    <ActivityIndicator accessibilityLabel="Saving new week" color={theme.accent} />
+    <Text accessibilityLiveRegion="polite" style={styles.note}>Saving new week on this device...</Text>
+  </View>;
+
   const day = days[selectedDay];
   const week = evaluateWeek(days);
   const { result, error, empty } = week.days[selectedDay];
@@ -43,6 +54,7 @@ export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
   const latestUndo = history[history.length - 1];
   const goal = savedWeek.goal ?? { enabled: false, hours: '', minutes: '' };
   const goalMinutes = goal.enabled ? parseWeeklyGoal(goal.hours, goal.minutes) : null;
+  const entries = showHistory ? weekHistory(storage.value.weeks, historySearch) : [];
 
   function setDays(next: SetStateAction<Day[]>, keepHistory = false) {
     setSaveNotice('');
@@ -61,6 +73,7 @@ export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
 
   function patchWeek(patch: Partial<typeof savedWeek>) {
     setSaveNotice('');
+    setWeekNotice('');
     storage.update(current => ({ ...current,
       weeks: current.weeks.map(entry => entry.id === current.activeId ? { ...entry, ...patch } : entry) }));
   }
@@ -87,7 +100,20 @@ export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
     } finally { setSharing(false); }
   }
 
-  if (!storage.ready) return <ActivityIndicator accessibilityLabel="Loading saved weeks" color={theme.accent} />;
+  async function startWeek(copyCurrent: boolean) {
+    Keyboard.dismiss();
+    setActionError('');
+    setCreating(true);
+    try {
+      await storage.restore(addWeek(storage.value, newStart, copyCurrent));
+      selectDay(0); setDeleteId(null); setCopyPreview(false); setShowHistory(false); setHistorySearch('');
+      setWeekNotice(copyCurrent
+        ? 'Copied week saved on this device. Review all copied hours, breaks, pay settings and goals for the new dates.'
+        : 'Blank week saved on this device. Your previous weeks are unchanged.');
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : 'Could not create this week. Nothing was added.');
+    } finally { setCreating(false); }
+  }
 
   return <View style={styles.content} pointerEvents={restoring ? 'none' : 'auto'} accessibilityState={{ busy: restoring }}>
     <Text accessibilityRole="header" style={styles.title}>Hours calculator</Text>
@@ -96,21 +122,41 @@ export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
     <TextInput accessibilityLabel="Week start date" value={savedWeek.start} maxLength={10} placeholder="YYYY-MM-DD"
       style={styles.input} onChangeText={start => patchWeek({ start })} />
     {!validDate(savedWeek.start) && <Text accessibilityRole="alert" style={styles.error}>Enter a real date in YYYY-MM-DD format (1900 to 9998).</Text>}
+    {!!weekNotice && <Text accessibilityLiveRegion="polite" style={styles.note}>{weekNotice}</Text>}
     <Pressable accessibilityRole="button" accessibilityLabel="Saved weeks and new week" style={styles.button}
       accessibilityState={{ expanded: showHistory }} onPress={() => {
         setShowHistory(!showHistory); setNewStart(dayDate(savedWeek.start, 7) || localDate()); setActionError('');
+        setCopyPreview(false); setDeleteId(null);
       }}><Text style={styles.buttonText}>Saved weeks / Start new week</Text></Pressable>
     {showHistory && <View style={styles.content}>
-      <Text style={styles.note}>Weeks stay on this device. Starting a new week keeps the old one; new weeks start blank.</Text>
-      {storage.value.weeks.map(entry => <View key={entry.id} style={styles.row}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Open ${weekHistoryLabel(entry, storage.value.weeks)}`}
+      <Text style={styles.note}>Weeks stay on this device. Newest start dates appear first; unfinished dates appear last. Starting or copying a week keeps the old one.</Text>
+      <TextInput accessibilityLabel="Search saved weeks" value={historySearch} maxLength={100}
+        placeholder="Search dates or copy label" style={styles.input}
+        onChangeText={value => { setHistorySearch(value); setDeleteId(null); }} />
+      {!!historySearch && <Pressable accessibilityRole="button" accessibilityLabel="Clear saved week search"
+        style={styles.button} onPress={() => { setHistorySearch(''); setDeleteId(null); }}>
+        <Text style={styles.buttonText}>Clear search</Text>
+      </Pressable>}
+      <Text accessibilityLiveRegion="polite" style={styles.note}>
+        {entries.length} of {storage.value.weeks.length} saved {storage.value.weeks.length === 1 ? 'week' : 'weeks'}
+      </Text>
+      {entries.length === 0 && <Text style={styles.note}>No saved weeks match. Try a start/end date, year, month name, or restored-copy label.</Text>}
+      {entries.map(({ week: entry, label, summary }) => <View key={entry.id} style={styles.row}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Open ${label}`}
+          accessibilityHint={summary}
           accessibilityState={{ selected: entry.id === savedWeek.id }}
           style={[styles.button, styles.grow, entry.id === savedWeek.id && styles.active]} onPress={() => {
-            selectDay(0); setDeleteId(null);
+            selectDay(0); setDeleteId(null); setCopyPreview(false); setWeekNotice(''); setActionError('');
+            setNewStart(dayDate(entry.start, 7) || localDate());
             storage.update(current => ({ ...current, activeId: entry.id }));
-          }}><Text style={[styles.buttonText, entry.id === savedWeek.id && styles.activeText]}>{weekHistoryLabel(entry, storage.value.weeks)}</Text></Pressable>
-        {storage.value.weeks.length > 1 && <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${weekHistoryLabel(entry, storage.value.weeks)}`}
-          style={styles.button} onPress={() => setDeleteId(entry.id)}><Text style={styles.buttonText}>Delete</Text></Pressable>}
+          }}>
+          <Text style={[styles.buttonText, entry.id === savedWeek.id && styles.activeText]}>{label}</Text>
+          <Text style={[styles.note, { textAlign: 'center', marginTop: 4 }, entry.id === savedWeek.id && styles.activeText]}>
+            {entry.id === savedWeek.id ? 'Current week - ' : ''}{summary}
+          </Text>
+        </Pressable>
+        {storage.value.weeks.length > 1 && <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${label}`}
+          style={styles.button} onPress={() => { setDeleteId(entry.id); setCopyPreview(false); }}><Text style={styles.buttonText}>Delete</Text></Pressable>}
       </View>)}
       {deleteId !== null && <View style={styles.content}>
         <Text accessibilityRole="alert" style={styles.error}>Permanently delete {weekHistoryLabel(storage.value.weeks.find(entry => entry.id === deleteId)!, storage.value.weeks)} from this device?</Text>
@@ -130,16 +176,35 @@ export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
         <Pressable accessibilityRole="button" style={styles.button} onPress={() => setDeleteId(null)}><Text style={styles.buttonText}>Cancel deletion</Text></Pressable>
       </View>}
       <Text style={styles.label}>New week starts (YYYY-MM-DD)</Text>
-      <TextInput accessibilityLabel="New week start date" value={newStart} maxLength={10}
-        onChangeText={setNewStart} style={styles.input} />
-      <Pressable accessibilityRole="button" accessibilityLabel="Start new week" style={styles.button} onPress={() => {
-        if (!validDate(newStart)) { setActionError('Enter a real new-week date in YYYY-MM-DD format.'); return; }
-        if (storage.value.weeks.some(entry => entry.start === newStart)) { setActionError('That week is already saved. Open it above.'); return; }
-        const id = Math.max(...storage.value.weeks.map(entry => entry.id)) + 1;
-        const next = createWeek(id, newStart);
-        selectDay(0); setActionError(''); setShowHistory(false);
-        storage.update(current => ({ ...current, activeId: id, weeks: [...current.weeks, next] }));
-      }}><Text style={styles.buttonText}>Start new week (keep previous)</Text></Pressable>
+      <TextInput accessibilityLabel="New week start date" value={newStart} maxLength={10} editable={!creating}
+        onChangeText={value => { setNewStart(value); setCopyPreview(false); setActionError(''); }} style={styles.input} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Start new week" disabled={creating}
+        style={[styles.button, creating && styles.disabled]} onPress={() => { void startWeek(false); }}>
+        <Text style={styles.buttonText}>Start blank week (keep previous)</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Copy current week to new dates" disabled={creating}
+        style={[styles.button, creating && styles.disabled]} onPress={() => {
+          setDeleteId(null); setActionError('');
+          try { addWeek(storage.value, newStart, true); setCopyPreview(true); }
+          catch (cause) { setActionError(cause instanceof Error ? cause.message : 'Could not prepare this week.'); }
+        }}>
+        <Text style={styles.buttonText}>Copy current week to new dates...</Text>
+      </Pressable>
+      {copyPreview && <View style={styles.result}>
+        <Text accessibilityRole="header" style={styles.label}>Review week copy</Text>
+        <Text style={styles.text}>From: {weekHistoryLabel(savedWeek, storage.value.weeks)}</Text>
+        <Text style={styles.text}>To: {weekRange(newStart)}</Text>
+        <Text style={styles.note}>Copies all {days.length} day {days.length === 1 ? 'entry' : 'entries'}, including recorded hours, blank/unfinished inputs, breaks, pay settings and goals. Date offsets stay the same. Review the copied hours before treating them as worked; the original stays unchanged.</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Confirm copy week" disabled={creating}
+          style={[styles.button, creating && styles.disabled]} onPress={() => { void startWeek(true); }}>
+          <Text style={styles.buttonText}>Create independent copy</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Cancel week copy" disabled={creating}
+          style={[styles.button, creating && styles.disabled]} onPress={() => setCopyPreview(false)}>
+          <Text style={styles.buttonText}>Cancel copy</Text>
+        </Pressable>
+      </View>}
+      {!!actionError && <Text accessibilityRole="alert" style={styles.error}>{actionError}</Text>}
     </View>}
     {latestUndo && <View style={styles.result}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Undo day ${latestUndo.action}`} style={styles.button}
@@ -341,7 +406,7 @@ export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
         setSaveNotice('');
       } finally { setRestoring(false); }
     }} />
-    {!!actionError && <Text accessibilityRole="alert" style={styles.error}>{actionError}</Text>}
+    {!!actionError && !showHistory && <Text accessibilityRole="alert" style={styles.error}>{actionError}</Text>}
     <PayPanel fontsLoaded={fontsLoaded} settings={savedWeek.pay} onChange={patch => patchWeek({ pay: { ...savedWeek.pay, ...patch } })}
       minutes={week.totals ? week.days.map(entry => entry.result?.worked ?? 0) : null} />
     <Text style={styles.note}>Dates label entries only. Shifts use wall-clock time up to 24 hours, without daylight-saving or time-zone adjustments.</Text>

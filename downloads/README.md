@@ -3,7 +3,7 @@
 | Device | Open or download |
 | --- | --- |
 | iPhone / iPad / browser | [Open Tools, Please](https://TopLoader88.github.io/ToolsPlease/) |
-| Android | [Download Tools, Please v1.4.0 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/v1.4.0/tools-please-android.apk) |
+| Android | [Download Tools, Please v1.5.0 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/v1.5.0/tools-please-android.apk) |
 | StockForge - Android local preview | [Download StockForge v1.16.0 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/stockforge-v1.16.0-local/StockForge-v1.16.0-local-android.apk) |
 
 ## iPhone
@@ -16,8 +16,8 @@ Refresh or reopen it to load updates.
 ## Android
 
 Download `tools-please-android.apk`, open it, and allow installation from your browser when Android asks.
-This preview uses test signing, not production store signing. Version 1.4.0 adds a saved opening-tool
-choice, optional weekly hours goals, and improved accessible navigation. The web version also prepares offline access.
+This preview uses test signing, not production store signing. Version 1.5.0 adds searchable,
+newest-first saved-week history with clear totals, plus previewed independent week copying to new dates.
 The installed app name is **Tools, Please**.
 
 The Android package ID is unchanged, so this can update the earlier preview when signing matches.
