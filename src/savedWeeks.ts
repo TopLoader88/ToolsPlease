@@ -1,4 +1,4 @@
-import { calculateWorkWeek, formatDuration, type WorkDayInput } from './workTime';
+import { calculateWorkWeek, formatDuration, type WeeklyGoal, type WorkDayInput } from './workTime';
 
 export interface Day {
   id: number;
@@ -27,6 +27,7 @@ export interface SavedWeek {
   id: number;
   start: string;
   restored?: boolean;
+  goal?: WeeklyGoal;
   days: Day[];
   pay: PaySettings;
 }
@@ -109,6 +110,8 @@ function isDay(value: unknown): value is Day {
 function isWeek(value: unknown): value is SavedWeek {
   if (!isRecord(value) || !Number.isSafeInteger(value.id) || Number(value.id) < 0
     || (value.restored !== undefined && typeof value.restored !== 'boolean')
+    || (value.goal !== undefined && (!isRecord(value.goal) || typeof value.goal.enabled !== 'boolean'
+      || typeof value.goal.hours !== 'string' || typeof value.goal.minutes !== 'string'))
     || typeof value.start !== 'string' || !Array.isArray(value.days) || value.days.length < 1 || value.days.length > 7
     || !value.days.every(isDay) || new Set(value.days.map(day => day.id)).size !== value.days.length
     || !isRecord(value.pay)) return false;

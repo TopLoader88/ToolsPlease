@@ -28,7 +28,7 @@ export function BackupPanel({ library, fontsLoaded, onRestore }: {
   return <View style={styles.content}>
     <Text accessibilityRole="header" style={styles.label}>Hours backup & restore</Text>
     <Text style={styles.note}>
-      JSON backs up all saved weeks, including unfinished entries and pay settings. Files contain your hours and pay rates in readable text; store and share them carefully. Tip settings, appearance and exchange rates are not included.
+      JSON backs up all saved weeks, including unfinished entries, goals and pay settings. Files contain your hours and pay rates in readable text; store and share them carefully. Tip settings, opening tool, appearance and exchange rates are not included.
     </Text>
     <Pressable accessibilityRole="button" accessibilityLabel="Export hours backup" disabled={busy}
       style={[styles.button, busy && styles.disabled]} onPress={() => { void run(async () => {

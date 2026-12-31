@@ -15,6 +15,9 @@ function cleanLibrary(library: WeekLibrary): WeekLibrary {
     weeks: library.weeks.map(week => ({
       id: week.id, start: week.start,
       ...(week.restored !== undefined ? { restored: week.restored } : {}),
+      ...(week.goal !== undefined ? { goal: {
+        enabled: week.goal.enabled, hours: week.goal.hours, minutes: week.goal.minutes,
+      } } : {}),
       days: week.days.map(day => ({
         id: day.id, mode: day.mode, startText: day.startText, endText: day.endText,
         hoursText: day.hoursText, minutesText: day.minutesText, nextDay: day.nextDay,

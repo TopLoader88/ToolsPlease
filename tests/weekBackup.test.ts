@@ -51,6 +51,24 @@ test('legacy backups remain compatible and malformed copy markers are rejected',
   assert.throws(() => readBackup(JSON.stringify(invalid)), /invalid saved-week/);
 });
 
+test('weekly goals round-trip unfinished edits and restore as independent copies without changing legacy weeks', () => {
+  const library = sample();
+  library.weeks[0].goal = { enabled: true, hours: '40', minutes: '30' };
+  library.weeks[1].goal = { enabled: true, hours: '', minutes: '' };
+  const backup = readBackup(createBackup(library));
+  assert.deepEqual(backup.library, library);
+  const merged = mergeBackup(initialWeeks(), backup);
+  assert.equal(merged.weeks[0].goal, undefined);
+  merged.weeks[1].goal!.hours = '32';
+  assert.equal(library.weeks[0].goal.hours, '40');
+  assert.equal(backup.library.weeks[0].goal?.hours, '40');
+  for (const goal of [null, {}, { enabled: 'yes', hours: '40', minutes: '' }, { enabled: true, hours: 40, minutes: '' }]) {
+    const invalid = JSON.parse(createBackup(library));
+    invalid.library.weeks[0].goal = goal;
+    assert.throws(() => readBackup(JSON.stringify(invalid)), /invalid saved-week/);
+  }
+});
+
 test('only hours/pay schema fields are exported and restored; unrelated data is excluded', () => {
   const library = initialWeeks();
   const unrecognized = { ...library, extra: 'omit-me', weeks: library.weeks.map(week => ({

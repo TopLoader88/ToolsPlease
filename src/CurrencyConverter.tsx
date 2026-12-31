@@ -163,6 +163,6 @@ export function CurrencyConverter({ fontsLoaded }: { fontsLoaded: boolean }) {
       {!sameCurrency && manual && <Text style={styles.note}>Using your manually entered rate.</Text>}
       {!sameCurrency && !manual && !onlineRate && <Text style={styles.note}>Get a rate above or choose Manual rate.</Text>}
     </View>
-    <Text style={styles.note}>Rounded to the destination currency's minor unit. Estimates exclude fees and bank markups. Only the last fetched rate, pair and dates are saved on this device; amounts and manual rates are not. Tip settings are unchanged. Offline browser startup is not guaranteed.</Text>
+    <Text style={styles.note}>Rounded to the destination currency's minor unit. Estimates exclude fees and bank markups. Only the last fetched rate, pair and dates are saved on this device; amounts and manual rates are not. Tip settings are unchanged. On the web, wait for Ready offline before relying on offline startup.</Text>
   </View>;
 }

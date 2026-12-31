@@ -31,6 +31,21 @@ export function parseWorkDuration(hoursText: string, minutesText: string): numbe
   return Number(minutes || '0') < 60 && total <= 1440 ? total : null;
 }
 
+export interface WeeklyGoal {
+  enabled: boolean;
+  hours: string;
+  minutes: string;
+}
+
+export function parseWeeklyGoal(hoursText: string, minutesText: string): number | null {
+  const hours = hoursText.trim();
+  const minutes = minutesText.trim();
+  if (!hours && !minutes) return null;
+  if ((hours && !/^\d{1,3}$/.test(hours)) || (minutes && !/^\d{1,2}$/.test(minutes))) return null;
+  const total = Number(hours || '0') * 60 + Number(minutes || '0');
+  return Number(minutes || '0') < 60 && total <= 7 * 1440 ? total : null;
+}
+
 function subtractBreaks(elapsed: number, breaks: number[]) {
   if (breaks.some(value => !Number.isInteger(value) || value < 0 || value > 1440)) {
     throw new Error('Enter each break in whole minutes from 0 to 1440.');

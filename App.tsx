@@ -19,8 +19,13 @@ import { CurrencyConverter } from './src/CurrencyConverter';
 import { TimeCalculator } from './src/TimeCalculator';
 import { appColors, type CalculatorMode, type CalculatorTheme } from './src/themes';
 import { AppearanceProvider, useAppearance, type AppearanceMode } from './src/appearance';
+import { useDeviceState } from './src/useDeviceState';
+import { initialOpeningSettings, readOpeningSettings, type OpeningTool } from './src/openingTool';
+import { OfflineStatus } from './src/OfflineStatus';
+import { tabKeyboard } from './src/tabKeyboard';
 
 const colors = appColors();
+const toolModes = ['tip', 'time', 'currency'] as const;
 type IconName = ComponentProps<typeof Feather>['name'];
 type Panel = 'custom' | 'split' | 'location' | 'salesTax' | null;
 
@@ -43,6 +48,9 @@ function Calculator({ fontsLoaded }: { fontsLoaded: boolean }) {
   const { preferences, updatePreferences, storageError } = usePreferences();
   const [billText, setBillText] = useState('');
   const [mode, setMode] = useState<CalculatorMode>('tip');
+  const opening = useDeviceState('tools-please:opening:v1', initialOpeningSettings, readOpeningSettings);
+  const [openingApplied, setOpeningApplied] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const theme = appearance.themes[mode];
   const styles = makeStyles(fontsLoaded, theme);
   const [taxText, setTaxText] = useState('');
@@ -70,6 +78,13 @@ function Calculator({ fontsLoaded }: { fontsLoaded: boolean }) {
   const customSelected = ![15, 18, 20].includes(preferences.percentage);
 
   useEffect(() => {
+    if (opening.ready && !openingApplied) {
+      setMode(opening.value.opening === 'last' ? opening.value.last : opening.value.opening);
+      setOpeningApplied(true);
+    }
+  }, [opening.ready, opening.value, openingApplied]);
+
+  useEffect(() => {
     if (Platform.OS === 'web') document.title = theme.title;
   }, [theme.title]);
 
@@ -77,6 +92,12 @@ function Calculator({ fontsLoaded }: { fontsLoaded: boolean }) {
     Keyboard.dismiss();
     if (next === 'custom') setCustomText(String(preferences.percentage));
     setPanel(next);
+  }
+
+  function selectTool(next: CalculatorMode) {
+    Keyboard.dismiss();
+    setMode(next);
+    opening.update(current => ({ ...current, last: next }));
   }
 
   function closePanel() {
@@ -162,6 +183,10 @@ function Calculator({ fontsLoaded }: { fontsLoaded: boolean }) {
     );
   }
 
+  if (!opening.ready || !openingApplied) {
+    return <ActivityIndicator accessibilityLabel="Loading opening calculator" color={theme.accent} />;
+  }
+
   return (
     <SafeAreaView style={[base.safe, { backgroundColor: theme.background }]}>
       <StatusBar style={appearance.dark ? 'light' : 'dark'} />
@@ -172,7 +197,9 @@ function Calculator({ fontsLoaded }: { fontsLoaded: boolean }) {
               <View style={styles.brandIcon}><Feather name={theme.icon} size={19} color={theme.accent} /></View>
               <Text accessibilityRole="header" style={styles.brandName}>{theme.title}</Text>
             </View>
-            <View style={[styles.headerActions, mode !== 'tip' && base.hidden]}>
+            <View style={[styles.headerActions, mode !== 'tip' && base.hidden]}
+              aria-hidden={mode !== 'tip'} accessibilityElementsHidden={mode !== 'tip'}
+              importantForAccessibility={mode !== 'tip' ? 'no-hide-descendants' : 'auto'}>
               <IconButton icon="rotate-ccw" label="Clear bill and split" onPress={() => {
                 setBillText(''); setTaxText(''); setExcludeTax(false); setPeople(1);
               }} />
@@ -180,11 +207,14 @@ function Calculator({ fontsLoaded }: { fontsLoaded: boolean }) {
             </View>
           </View>
 
-          <View style={styles.modeRow}>
-            {(['tip', 'time', 'currency'] as const).map(option => (
+          <View style={styles.modeRow} accessibilityRole="tablist" accessibilityLabel="Calculators"
+            {...tabKeyboard(toolModes.length, toolModes.indexOf(mode), index => selectTool(toolModes[index]))}>
+            {toolModes.map(option => (
               <Pressable key={option} accessibilityRole="tab" accessibilityLabel={`${option === 'tip' ? 'Tip' : option === 'currency' ? 'Currency' : 'Hours'} calculator`}
                 accessibilityState={{ selected: mode === option }}
-                onPress={() => { Keyboard.dismiss(); setMode(option); }}
+                aria-selected={mode === option}
+                tabIndex={mode === option ? 0 : -1}
+                onPress={() => selectTool(option)}
                 style={({ pressed }) => [styles.modeButton, mode === option && styles.percentActive, pressed && base.pressed]}>
                 <Text style={[styles.modeText, mode === option && styles.percentTextActive]}>
                   {option === 'tip' ? 'Tip' : option === 'currency' ? 'Currency' : 'Hours'}
@@ -192,15 +222,22 @@ function Calculator({ fontsLoaded }: { fontsLoaded: boolean }) {
               </Pressable>
             ))}
           </View>
-          <View style={mode !== 'currency' && base.hidden}>
+          <View style={mode !== 'currency' && base.hidden} aria-hidden={mode !== 'currency'}
+            accessibilityElementsHidden={mode !== 'currency'}
+            importantForAccessibility={mode !== 'currency' ? 'no-hide-descendants' : 'auto'}>
             <CurrencyConverter fontsLoaded={fontsLoaded} />
           </View>
-          <View style={mode !== 'time' && base.hidden} onLayout={event => { hoursOffset.current = event.nativeEvent.layout.y; }}>
+          <View style={mode !== 'time' && base.hidden} aria-hidden={mode !== 'time'}
+            accessibilityElementsHidden={mode !== 'time'}
+            importantForAccessibility={mode !== 'time' ? 'no-hide-descendants' : 'auto'}
+            onLayout={event => { hoursOffset.current = event.nativeEvent.layout.y; }}>
             <TimeCalculator fontsLoaded={fontsLoaded} onScrollToOffset={offset => {
               pageScroll.current?.scrollTo({ y: hoursOffset.current + offset, animated: true });
             }} />
           </View>
-          <View style={mode !== 'tip' && base.hidden}>
+          <View style={mode !== 'tip' && base.hidden} aria-hidden={mode !== 'tip'}
+            accessibilityElementsHidden={mode !== 'tip'}
+            importantForAccessibility={mode !== 'tip' ? 'no-hide-descendants' : 'auto'}>
           <View style={styles.billSection}>
             <Text style={styles.label}>Bill total</Text>
             <View style={[styles.billInputRow, !!billError && styles.invalidInput]}>
@@ -276,6 +313,29 @@ function Calculator({ fontsLoaded }: { fontsLoaded: boolean }) {
             </Pressable>)}
           </View>
           {!!appearance.error && <Text accessibilityRole="alert" style={styles.error}>{appearance.error}</Text>}
+          <Pressable accessibilityRole="button" accessibilityLabel="App settings"
+            accessibilityState={{ expanded: showSettings }} style={[styles.modeButton, { marginTop: 16 }]}
+            onPress={() => setShowSettings(!showSettings)}>
+            <Text style={styles.modeText}>App settings</Text>
+          </Pressable>
+          {showSettings && <View style={{ marginTop: 16 }}>
+            <Text style={styles.label}>Opening calculator</Text>
+            <View style={styles.openingRow} accessibilityRole="radiogroup" accessibilityLabel="Opening calculator">
+              {(['tip', 'time', 'currency', 'last'] as OpeningTool[]).map(option => <Pressable key={option}
+                accessibilityRole="radio" accessibilityLabel={`Open with ${option === 'time' ? 'Hours' : option === 'last' ? 'last used tool' : option === 'tip' ? 'Tip' : 'Currency'}`}
+                accessibilityState={{ checked: opening.value.opening === option }}
+                aria-checked={opening.value.opening === option}
+                onPress={() => opening.update({ opening: option, last: mode })}
+                style={[styles.modeButton, { minWidth: 100 }, opening.value.opening === option && styles.percentActive]}>
+                <Text style={[styles.modeText, opening.value.opening === option && styles.percentTextActive]}>
+                  {option === 'time' ? 'Hours' : option === 'last' ? 'Last used' : option === 'tip' ? 'Tip' : 'Currency'}
+                </Text>
+              </Pressable>)}
+            </View>
+            <Text style={[styles.helpText, { marginTop: 8 }]}>Applies next time you open the app. Tip stays the default until you choose otherwise.</Text>
+          </View>}
+          {!!opening.error && <Text accessibilityRole="alert" style={styles.error}>{opening.error}</Text>}
+          <OfflineStatus fontsLoaded={fontsLoaded} theme={theme} />
           <View style={styles.footer}>
             <View style={styles.footerRule} />
             <Feather name="check" size={14} color={theme.accent} />
@@ -419,6 +479,7 @@ function makeStyles(fontsLoaded: boolean, theme: CalculatorTheme) {
     page: { flexGrow: 1, width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: colors.paper, paddingHorizontal: 24, paddingTop: 16, paddingBottom: 24 },
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 16 },
     modeRow: { flexDirection: 'row', gap: 8, marginBottom: 30 },
+    openingRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     modeButton: { flex: 1, minHeight: 48, borderRadius: 6, backgroundColor: theme.background, alignItems: 'center', justifyContent: 'center', padding: 8 },
     modeText: { fontFamily: semi, fontSize: 14, color: colors.ink },
     brand: { flexDirection: 'row', gap: 9, alignItems: 'center', flexShrink: 1 },

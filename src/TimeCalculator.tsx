@@ -1,6 +1,6 @@
 import { useRef, useState, type SetStateAction } from 'react';
 import { ActivityIndicator, Keyboard, Pressable, Switch, Text, TextInput, View } from 'react-native';
-import { formatDuration, MAX_WORK_DAYS } from './workTime';
+import { formatDuration, MAX_WORK_DAYS, parseWeeklyGoal } from './workTime';
 import { makeToolStyles } from './toolStyles';
 import { useAppearance } from './appearance';
 import { TimeField } from './TimeField';
@@ -12,6 +12,7 @@ import { PayPanel } from './PayPanel';
 import { BackupPanel } from './BackupPanel';
 import { mergeBackup } from './weekBackup';
 import { editDays, type DayUndo } from './dayUndo';
+import { tabKeyboard } from './tabKeyboard';
 
 export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
   fontsLoaded: boolean;
@@ -40,6 +41,8 @@ export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
   const emptyDays = week.days.filter(entry => entry.empty).length;
   const history = undoHistory[savedWeek.id] ?? [];
   const latestUndo = history[history.length - 1];
+  const goal = savedWeek.goal ?? { enabled: false, hours: '', minutes: '' };
+  const goalMinutes = goal.enabled ? parseWeeklyGoal(goal.hours, goal.minutes) : null;
 
   function setDays(next: SetStateAction<Day[]>, keepHistory = false) {
     setSaveNotice('');
@@ -145,8 +148,12 @@ export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
       </Pressable>
       <Text style={styles.note}>Undo removals and copies in reverse order for this week. Editing day inputs or adding a day clears this week's undo history. Undo history ends when the app reloads.</Text>
     </View>}
-    <View style={styles.wrap}>
-      {days.map((entry, index) => <Pressable key={entry.id} accessibilityRole="tab" accessibilityLabel={`Day ${index + 1}`}
+    <View style={styles.wrap} accessibilityRole="tablist" accessibilityLabel="Week days"
+      {...tabKeyboard(days.length, selectedDay, selectDay)}>
+      {days.map((entry, index) => <Pressable key={entry.id} accessibilityRole="tab"
+        accessibilityLabel={`Day ${index + 1}, ${dayLabel(savedWeek.start, entry.id)}`}
+        aria-selected={selectedDay === index}
+        tabIndex={selectedDay === index ? 0 : -1}
         accessibilityState={{ selected: selectedDay === index }} onPress={() => selectDay(index)}
         style={[styles.button, styles.dayButton, selectedDay === index && styles.active]}>
         <Text style={[styles.buttonText, selectedDay === index && styles.activeText]}>{dayLabel(savedWeek.start, entry.id)}</Text>
@@ -164,7 +171,7 @@ export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
     </Pressable>
     <View style={styles.row} onLayout={event => { dayEditorOffset.current = event.nativeEvent.layout.y; }}>
       <Text accessibilityRole="header" style={[styles.label, styles.grow]}>{dayLabel(savedWeek.start, day.id)}</Text>
-      {days.length > 1 && <Pressable accessibilityRole="button" accessibilityLabel={`Remove day ${selectedDay + 1}`}
+      {days.length > 1 && <Pressable accessibilityRole="button" accessibilityLabel={`Remove day ${selectedDay + 1}, ${dayLabel(savedWeek.start, day.id)}`}
         style={styles.button} onPress={() => applyDayAction('remove')}>
         <Text style={styles.buttonText}>Remove day</Text>
       </Pressable>}
@@ -175,9 +182,10 @@ export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
       onPress={() => applyDayAction('copy')}>
       <Text style={styles.buttonText}>Copy {dayLabel(savedWeek.start, days[selectedDay - 1].id)} into this day</Text>
     </Pressable>}
-    <View style={styles.row}>
+    <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel="Day input mode">
       {(['times', 'duration'] as const).map(mode => <Pressable key={mode} accessibilityRole="radio"
         accessibilityLabel={mode === 'times' ? 'Start/end times' : 'Hours only'} accessibilityState={{ checked: day.mode === mode }}
+        aria-checked={day.mode === mode}
         onPress={() => updateDay({ mode })} style={[styles.button, styles.grow, day.mode === mode && styles.active]}>
         <Text style={[styles.buttonText, day.mode === mode && styles.activeText]}>{mode === 'times' ? 'Start/end times' : 'Hours only'}</Text>
       </Pressable>)}
@@ -267,10 +275,16 @@ export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
         <Text style={styles.text}>Total elapsed: {formatDuration(week.totals.elapsed)}</Text>
         <Text style={styles.text}>Total breaks: {formatDuration(week.totals.breakMinutes)}</Text>
         <Text style={styles.note}>Decimal hours: {(week.totals.worked / 60).toFixed(2)}</Text>
+        {goal.enabled && goalMinutes !== null && <Text style={styles.buttonText}>
+          {week.totals.worked < goalMinutes
+            ? `${formatDuration(goalMinutes - week.totals.worked)} left to reach your goal`
+            : week.totals.worked === goalMinutes ? 'Weekly goal reached'
+              : `${formatDuration(week.totals.worked - goalMinutes)} over your goal`}
+        </Text>}
       </> : <Text accessibilityRole="alert" style={styles.error}>Fix incomplete or invalid entries to see the weekly total.</Text>}
       {emptyDays > 0 && <Text style={styles.note}>{emptyDays} blank {emptyDays === 1 ? 'day is' : 'days are'} not included.</Text>}
       {week.days.map((entry, index) => <Pressable key={days[index].id} accessibilityRole="button"
-        accessibilityLabel={`Edit day ${index + 1}`} onPress={() => {
+        accessibilityLabel={`Edit day ${index + 1}, ${dayLabel(savedWeek.start, days[index].id)}`} onPress={() => {
           Keyboard.dismiss();
           selectDay(index);
           onScrollToOffset(dayEditorOffset.current);
@@ -280,6 +294,34 @@ export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
           {entry.empty ? 'Add hours' : entry.result ? formatDuration(entry.result.worked) : 'Needs attention'}
         </Text>
       </Pressable>)}
+    </View>
+    <View style={styles.content}>
+      <View style={styles.row}>
+        <Text style={[styles.text, styles.grow]}>Optional weekly hours goal</Text>
+        <Switch accessibilityLabel="Show weekly hours goal" value={goal.enabled}
+          trackColor={{ false: theme.border, true: theme.accent }}
+          onValueChange={enabled => patchWeek({ goal: { ...goal, enabled } })} />
+      </View>
+      {goal.enabled && <>
+        <Text style={styles.note}>Choose a net-hours goal for this week. This is separate from overtime and pay rules.</Text>
+        <View style={styles.row}>
+          <View style={styles.grow}>
+            <Text style={styles.label}>Goal hours</Text>
+            <TextInput accessibilityLabel="Weekly goal hours" value={goal.hours} keyboardType="number-pad"
+              maxLength={3} placeholder="Enter hours" style={styles.input}
+              onChangeText={hours => patchWeek({ goal: { ...goal, hours } })} />
+          </View>
+          <View style={styles.grow}>
+            <Text style={styles.label}>Minutes (optional)</Text>
+            <TextInput accessibilityLabel="Weekly goal minutes" value={goal.minutes} keyboardType="number-pad"
+              maxLength={2} placeholder="Optional" style={styles.input}
+              onChangeText={minutes => patchWeek({ goal: { ...goal, minutes } })} />
+          </View>
+        </View>
+        {goalMinutes === null && <Text accessibilityRole="alert" style={styles.error}>
+          Enter whole hours and minutes, up to 168 hours total. Minutes must be 0 to 59.
+        </Text>}
+      </>}
     </View>
     <View style={styles.row}>
       <Pressable accessibilityRole="button" accessibilityLabel="Share weekly summary" disabled={sharing}

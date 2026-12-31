@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { calculateWorkTime, calculateWorkWeek, formatClockTime, formatDuration, MAX_WORK_DAYS, parseBreakMinutes, parseClockTime, parseWorkDuration, type WorkDayInput } from '../src/workTime';
+import { calculateWorkTime, calculateWorkWeek, formatClockTime, formatDuration, MAX_WORK_DAYS, parseBreakMinutes, parseClockTime, parseWorkDuration, parseWeeklyGoal, type WorkDayInput } from '../src/workTime';
+
+test('weekly goals require explicit whole-minute input and allow zero through a full 168-hour week', () => {
+  for (const [hours, minutes, expected] of [['40', '30', 2430], ['0', '', 0], ['', '45', 45],
+    [' 168 ', '0', 10080], ['167', '59', 10079]] as const) {
+    assert.equal(parseWeeklyGoal(hours, minutes), expected);
+  }
+  for (const [hours, minutes] of [['', ''], ['168', '1'], ['169', ''], ['40', '60'], ['-1', ''],
+    ['1.5', ''], ['NaN', '0'], ['1', '0.5'], ['1000', '']]) {
+    assert.equal(parseWeeklyGoal(hours, minutes), null);
+  }
+});
 
 test('clock times accept AM/PM and 24-hour input including noon and midnight', () => {
   for (const [text, expected] of [
