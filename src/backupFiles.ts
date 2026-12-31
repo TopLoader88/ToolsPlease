@@ -1,19 +1,12 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { File, Paths } from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
+import { File } from 'expo-file-system';
 import { MAX_BACKUP_BYTES } from './weekBackup';
+import { shareExport } from './shareExport';
 
 export async function exportBackupFile(json: string, filename: string) {
-  if (!await Sharing.isAvailableAsync()) throw new Error('File sharing is unavailable on this device.');
-  const file = new File(Paths.cache, filename);
-  try {
-    file.write(json);
-    await Sharing.shareAsync(file.uri, {
-      mimeType: 'application/json', UTI: 'public.json', dialogTitle: 'Save hours backup',
-    });
-  } finally {
-    if (file.exists) file.delete();
-  }
+  await shareExport(json, filename, {
+    mimeType: 'application/json', UTI: 'public.json', dialogTitle: 'Save hours backup',
+  });
 }
 
 export async function pickBackupFile(): Promise<string | null> {
