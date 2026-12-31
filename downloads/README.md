@@ -3,7 +3,7 @@
 | Device | Open or download |
 | --- | --- |
 | iPhone / iPad / browser | [Open Tools, Please](https://TopLoader88.github.io/ToolsPlease/) |
-| Android | [Download Tools, Please v1.6.0 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/v1.6.0/tools-please-android.apk) |
+| Android | [Download Tools, Please v1.7.0 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/v1.7.0/tools-please-android.apk) |
 | StockForge - Android local preview | [Download StockForge v1.18.0 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/stockforge-v1.18.0-local/StockForge-v1.18.0-local-android.apk) |
 
 ## iPhone
@@ -16,8 +16,8 @@ Refresh or reopen it to load updates.
 ## Android
 
 Download `tools-please-android.apk`, open it, and allow installation from your browser when Android asks.
-This preview uses test signing, not production store signing. Version 1.6.0 adds explicit
-currency-conversion sharing with exact amounts, rate sources/dates and outdated-reference warnings.
+This preview uses test signing, not production store signing. Version 1.7.0 adds optional
+tip-and-split sharing with exact receipt totals, entered tax exclusion and per-person remainders.
 The installed app name is **Tools, Please**.
 
 The Android package ID is unchanged, so this can update the earlier preview when signing matches.

@@ -23,6 +23,8 @@ import { useDeviceState } from './src/useDeviceState';
 import { initialOpeningSettings, readOpeningSettings, type OpeningTool } from './src/openingTool';
 import { OfflineStatus } from './src/OfflineStatus';
 import { tabKeyboard } from './src/tabKeyboard';
+import { tipSummary } from './src/tipSummary';
+import { shareSummary } from './src/shareWeek';
 
 const colors = appColors();
 const toolModes = ['tip', 'time', 'currency'] as const;
@@ -61,6 +63,8 @@ function Calculator({ fontsLoaded }: { fontsLoaded: boolean }) {
   const [locating, setLocating] = useState(false);
   const [locationMessage, setLocationMessage] = useState('');
   const [linkError, setLinkError] = useState('');
+  const [sharingTip, setSharingTip] = useState(false);
+  const [tipShareError, setTipShareError] = useState('');
   const locationRequest = useRef(0);
   const pageScroll = useRef<ScrollView>(null);
   const hoursOffset = useRef(0);
@@ -76,6 +80,24 @@ function Calculator({ fontsLoaded }: { fontsLoaded: boolean }) {
   const money = (amount: number) => formatMoney(amount, currency, digits);
   const customPercentage = parsePercentage(customText);
   const customSelected = ![15, 18, 20].includes(preferences.percentage);
+  const canShareTip = !!result && !!billText.trim() && (!excludeTax || !!taxText.trim());
+
+  useEffect(() => { setTipShareError(''); }, [billText, taxText, excludeTax, people, preferences.percentage, currency]);
+
+  async function shareTip() {
+    if (sharingTip) return;
+    Keyboard.dismiss();
+    setTipShareError('');
+    setSharingTip(true);
+    try {
+      await shareSummary(tipSummary({
+        billText, percentage: preferences.percentage, people, currency, digits,
+        ...(excludeTax ? { excludedTaxText: taxText } : {}),
+      }), 'Tools, Please tip and split');
+    } catch (cause) {
+      setTipShareError(cause instanceof Error ? cause.message : 'Could not share this tip and split. Try again.');
+    } finally { setSharingTip(false); }
+  }
 
   useEffect(() => {
     if (opening.ready && !openingApplied) {
@@ -406,6 +428,15 @@ function Calculator({ fontsLoaded }: { fontsLoaded: boolean }) {
           </View>
         )) : <Text accessibilityRole="alert" style={styles.error}>Fix the bill or tax amount to see each share.</Text>}
         {people > 1 && <Text style={styles.helpText}>Equal split. Any leftover {digits === 0 ? 'yen' : 'pennies'} go to the first people listed so every share adds up exactly.</Text>}
+        <Pressable accessibilityRole="button" accessibilityLabel="Share tip and split"
+          disabled={sharingTip || !canShareTip} accessibilityState={{ busy: sharingTip }}
+          style={({ pressed }) => [styles.locationButton, (sharingTip || !canShareTip) && base.disabled, pressed && base.pressed]}
+          onPress={() => { void shareTip(); }}>
+          <Feather name="share-2" size={18} color={colors.green} />
+          <Text style={styles.locationButtonText}>{sharingTip ? 'Sharing tip & split...' : 'Share tip & split'}</Text>
+        </Pressable>
+        <Text style={styles.helpText}>Enter a valid bill (explicit zero is allowed) and, when excluding tax, the actual receipt tax amount. Shares the receipt total, tip, tax exclusion and exact per-person shares through device sharing, or copies text when browser sharing is unavailable. Check your recipient; nothing is shared automatically.</Text>
+        {!!tipShareError && <Text accessibilityRole="alert" style={styles.error}>{tipShareError}</Text>}
         <Pressable accessibilityRole="button" accessibilityLabel="Done" style={styles.primaryButton} onPress={closePanel}>
           <Feather name="check" size={18} color={colors.onAccent} /><Text style={styles.primaryText}>Done</Text>
         </Pressable>
