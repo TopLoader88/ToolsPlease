@@ -3,7 +3,7 @@
 | Device | Open or download |
 | --- | --- |
 | iPhone / iPad / browser | [Open Tools, Please](https://TopLoader88.github.io/ToolsPlease/) |
-| Android | [Download Tools, Please v1.1.0 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/v1.1.0/tools-please-android.apk) |
+| Android | [Download Tools, Please v1.2.0 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/v1.2.0/tools-please-android.apk) |
 | StockForge - Android local preview | [Download StockForge v1.12.0 APK](https://github.com/TopLoader88/ToolsPlease/releases/download/stockforge-v1.12.0-local/StockForge-v1.12.0-local-android.apk) |
 
 ## iPhone
@@ -16,8 +16,8 @@ Refresh or reopen it to load updates.
 ## Android
 
 Download `tools-please-android.apk`, open it, and allow installation from your browser when Android asks.
-This preview uses test signing, not production store signing. Version 1.1.0 adds saved week history,
-dated days, shift copying, sharing/CSV, optional pay estimates, dark mode and saved currency reference rates.
+This preview uses test signing, not production store signing. Version 1.2.0 adds complete hours/pay-settings
+JSON backups and previewed restore as additional weeks, retaining all existing entries.
 The installed app name is **Tools, Please**.
 
 The Android package ID is unchanged, so this can update the earlier preview when signing matches.

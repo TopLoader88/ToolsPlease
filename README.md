@@ -30,6 +30,10 @@ The first week starts on today's local date. Edit **Week starts (YYYY-MM-DD)** t
 
 **Share summary** opens device/browser sharing or copies text to the clipboard when browser sharing is unavailable. **Export CSV** downloads a spreadsheet-friendly file on the web or opens file sharing on Android. Both require valid dates and complete valid entries, preserve the distinction between blank and zero-hour days, and include exact minute totals; decimal hours are rounded only for display. Pay estimates are not included in exported hours.
 
+**Hours backup & restore** exports all saved weeks and their pay settings as a versioned JSON file. Unlike CSV, this preserves editable time/duration inputs, both modes' values, breaks, blank/zero days, unfinished edits and week dates. It does not include tip settings, appearance or exchange rates. Files are readable, not encrypted: treat hours and pay rates as private, keep them in a safe location, and do not upload them to this repository.
+
+Choose **Choose backup to restore**, select the JSON file (maximum 5 MB), and review its creation date, week count and sample week list. Nothing changes until **Add these weeks to this device** is confirmed. Restore adds independent copies with new IDs, leaving existing weeks and the current selection unchanged. Matching dates are not overwritten or combined; restoring the same file again adds more copies. Malformed or unsupported backups are rejected in full. Storage failures keep the existing on-screen library unchanged and leave the preview available to retry. Clearing app/site data still deletes local records, so keep the exported file outside the app. No upload is performed by the backup tool; Android's share destination or your browser's download location determines where the file goes.
+
 Enable **Optional pay estimate** to enter a supported currency and an hourly rate (explicit zero is allowed). Daily and weekly overtime are separately opt-in and require your own thresholds and multipliers, with no jurisdiction-based defaults. Thresholds must resolve to whole minutes; multipliers range from 1 to 10 with up to two decimals. When both rules are on, daily overtime is allocated first, then only the remaining minutes count against the weekly threshold, so no minute receives both premiums. Different legal overtime schemes, double time, averaging, taxes, deductions and allowances are not modeled. Estimates use net time after breaks and integer minor-unit arithmetic, rounding the final gross pay half up once. This is a configurable estimate, not a payslip or determination of legal entitlement.
 
 ## Try it
@@ -72,7 +76,7 @@ Location is optional and requested only from its panel. Only the country choice 
 
 The **Android APK** GitHub Actions workflow runs on pushes to `main` and can be started manually. It installs dependencies, runs checks, generates native Android files, builds a bundled release APK with test signing, and uploads an artifact named `tools-please-android`.
 
-Push a version tag such as `v1.1.0` to create a prerelease with a directly downloadable `tools-please-android.apk`. The repository is public for testers: open **Releases** or the [downloads folder](downloads/README.md) on your phone and download the APK without signing in. Allow installation from that browser when Android asks. Core calculations work without Expo Go or a computer after installation. Device lookup and external source links may need internet.
+Push a version tag such as `v1.2.0` to create a prerelease with a directly downloadable `tools-please-android.apk`. The repository is public for testers: open **Releases** or the [downloads folder](downloads/README.md) on your phone and download the APK without signing in. Allow installation from that browser when Android asks. Core calculations work without Expo Go or a computer after installation. Device lookup and external source links may need internet.
 
 Builds include ARM64 phone and x86_64 emulator support. Android 7+ is required by this React Native version. This is a preview APK, not a Play Store production release. The generated debug signing key is for testing only; protect a dedicated production key for store distribution. Preview data/signing continuity must be planned before moving to production.
 
@@ -92,6 +96,18 @@ npx expo export --platform android --output-dir dist-android
 `npm run assets` regenerates the PNG app icons. `npm run build:android` generates the Android project but does not compile an APK on its own.
 
 Expo SDK 54 was selected because the initially generated SDK 58 dependency set referenced an unpublished font package. Expo doctor passed on SDK 54. npm audit still reports transitive toolchain advisories after non-breaking fixes. Review and upgrade the SDK/dependencies before production; do not force an incompatible React Native upgrade merely to clear an audit report.
+
+### Phone validation checklist
+
+Browser interaction checks and Android bundling/CI do not replace native device tests. Native testing for the backup release is left to the tester; no physical-phone installation or verification was performed.
+
+- Before updating, export any important existing hours as CSV. Install the new preview over the old app without uninstalling; verify saved weeks, pay settings and appearance remain.
+- Open the native clock picker, select a time and cancel/reopen it. Verify overnight shifts and multiple breaks.
+- In Hours, export all weeks as JSON through Android sharing and save the file somewhere outside app-private storage.
+- Choose that JSON through the native file picker; check the preview, cancel, then repeat and confirm. Existing weeks should remain and imported copies should have independent edits and pay settings.
+- Force-close and reopen the app; verify imported copies remain. Try an invalid JSON file and confirm nothing changes.
+- Check summary sharing, CSV sharing, dark mode and larger text on the phone.
+- In iPhone Safari, test JSON download and file selection, restore cancellation/confirmation and persistence after closing/reopening. Browser emulation is not a physical iPhone test.
 
 ## Google Play later
 

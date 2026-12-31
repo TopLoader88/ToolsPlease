@@ -9,6 +9,8 @@ import { blankDay, copyDay, createWeek, dayDate, dayLabel, evaluateWeek, initial
 import { useDeviceState } from './useDeviceState';
 import { exportCsv, shareSummary } from './shareWeek';
 import { PayPanel } from './PayPanel';
+import { BackupPanel } from './BackupPanel';
+import { mergeBackup } from './weekBackup';
 
 export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
   fontsLoaded: boolean;
@@ -27,6 +29,7 @@ export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [actionError, setActionError] = useState('');
   const [sharing, setSharing] = useState(false);
+  const [restoring, setRestoring] = useState(false);
   const dayEditorOffset = useRef(0);
   const weeklyTotalOffset = useRef(0);
   const day = days[selectedDay];
@@ -70,7 +73,7 @@ export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
 
   if (!storage.ready) return <ActivityIndicator accessibilityLabel="Loading saved weeks" color={theme.accent} />;
 
-  return <View style={styles.content}>
+  return <View style={styles.content} pointerEvents={restoring ? 'none' : 'auto'} accessibilityState={{ busy: restoring }}>
     <Text accessibilityRole="header" style={styles.title}>Hours calculator</Text>
     <Text style={styles.note}>Add each day's hours. Your weekly total updates automatically.</Text>
     <Text style={styles.label}>Week starts (YYYY-MM-DD)</Text>
@@ -266,6 +269,13 @@ export function TimeCalculator({ fontsLoaded, onScrollToOffset }: {
       </Pressable>
     </View>
     <Text style={styles.note}>Share opens device sharing, or copies the summary when browser sharing is unavailable. CSV includes exact minutes and rounded decimal hours.</Text>
+    <BackupPanel library={storage.value} fontsLoaded={fontsLoaded} onRestore={async backup => {
+      setRestoring(true);
+      try {
+        await storage.restore(mergeBackup(storage.value, backup));
+        setSaveNotice('');
+      } finally { setRestoring(false); }
+    }} />
     {!!actionError && <Text accessibilityRole="alert" style={styles.error}>{actionError}</Text>}
     <PayPanel fontsLoaded={fontsLoaded} settings={savedWeek.pay} onChange={patch => patchWeek({ pay: { ...savedWeek.pay, ...patch } })}
       minutes={week.totals ? week.days.map(entry => entry.result?.worked ?? 0) : null} />

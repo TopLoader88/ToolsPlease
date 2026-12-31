@@ -10,6 +10,7 @@ export function useDeviceState<T>(key: string, initial: () => T, read: (raw: str
   const changed = useRef(false);
   const writes = useRef<Promise<void>>(Promise.resolve());
   const pending = useRef(0);
+  const lastSaved = useRef<T | undefined>(undefined);
 
   useEffect(() => {
     alive.current = true;
@@ -27,6 +28,7 @@ export function useDeviceState<T>(key: string, initial: () => T, read: (raw: str
     const operation = writes.current.then(() => AsyncStorage.setItem(key, JSON.stringify(next)));
     writes.current = operation.catch(() => {});
     return operation.then(() => {
+      lastSaved.current = next;
       if (alive.current) setError('');
     }, () => {
       if (alive.current) setError('Could not save on this device. Keep the app open and try again.');
@@ -38,7 +40,7 @@ export function useDeviceState<T>(key: string, initial: () => T, read: (raw: str
   }, [key]);
 
   useEffect(() => {
-    if (ready && changed.current) void save(value).catch(() => { /* The storage error is displayed by the caller. */ });
+    if (ready && changed.current && lastSaved.current !== value) void save(value).catch(() => { /* The storage error is displayed by the caller. */ });
   }, [value, ready, save]);
 
   function update(next: SetStateAction<T>) {
@@ -46,5 +48,11 @@ export function useDeviceState<T>(key: string, initial: () => T, read: (raw: str
     setValue(next);
   }
 
-  return { value, update, ready, error, saving, save };
+  async function restore(next: T) {
+    await save(next);
+    changed.current = true;
+    setValue(next);
+  }
+
+  return { value, update, ready, error, saving, save, restore };
 }
