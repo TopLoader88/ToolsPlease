@@ -1,6 +1,44 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { convertCurrency, getExchangeRate, parseExchangeRate } from '../src/currencyConversion';
+import { currencies, convertCurrency, getExchangeRate, parseExchangeRate } from '../src/currencyConversion';
+import { currencySummary } from '../src/currencySummary';
+
+test('shared conversions preserve exact rounding, explicit zero and manual/same-currency provenance', () => {
+  const usd = currencies[0], eur = currencies[1], jpy = currencies[3];
+  const manual = currencySummary(usd, eur, '0.01', { kind: 'manual', text: '1,5' });
+  assert.match(manual, /\$0\.01 \(USD\) = €0\.02 \(EUR\)/);
+  assert.match(manual, /Rate: 1 USD = 1\.5 EUR/);
+  assert.match(manual, /manually entered rate, not a verified quote/);
+  assert.match(manual, /excludes fees and bank markups/);
+  assert.match(currencySummary(usd, jpy, '100', { kind: 'manual', text: '150.5' }), /¥15,050 \(JPY\)/);
+  assert.match(currencySummary(jpy, usd, '100', { kind: 'manual', text: '0.0067' }), /\$0\.67 \(USD\)/);
+  assert.match(currencySummary(usd, eur, '0', { kind: 'manual', text: '1' }), /\$0\.00 \(USD\) = €0\.00/);
+  assert.match(currencySummary(usd, usd, '12.34', { kind: 'same' }), /Same currency; no exchange rate needed/);
+});
+
+test('shared online and saved conversions carry dates and stale/clock warnings rather than claiming live quotes', () => {
+  const rate = { base: 'USD', quote: 'EUR', text: '0.9', date: '2026-12-31', fetchedAt: '2026-12-31T10:00:00Z' };
+  const fresh = currencySummary(currencies[0], currencies[1], '100', { kind: 'online', rate }, Date.parse('2026-12-31T12:00:00Z'));
+  assert.match(fresh, /Frankfurter daily reference/);
+  assert.match(fresh, /Reference date: 2026-12-31\nFetched: 2026-12-31T10:00:00Z/);
+  assert.doesNotMatch(fresh, /Outdated reference|saved rate/);
+  const saved = currencySummary(currencies[0], currencies[1], '100', { kind: 'saved', rate }, Date.parse('2027-01-02T12:00:00Z'));
+  assert.match(saved, /saved rate, not a fresh quote/);
+  assert.match(saved, /Outdated reference/);
+  assert.match(currencySummary(currencies[0], currencies[1], '100', { kind: 'online', rate },
+    Date.parse('2026-12-31T09:00:00Z')), /device clock differs/);
+});
+
+test('sharing rejects blank/invalid amounts, invalid rates and mismatched currency provenance', () => {
+  for (const amount of ['', ' ', '1.234', '1000000', '-1']) {
+    assert.throws(() => currencySummary(currencies[0], currencies[1], amount, { kind: 'manual', text: '1' }), /Enter an amount/);
+  }
+  assert.throws(() => currencySummary(currencies[0], currencies[1], '1', { kind: 'manual', text: '0' }), /valid positive/);
+  assert.throws(() => currencySummary(currencies[0], currencies[1], '1', { kind: 'same' }), /current currency pair/);
+  assert.throws(() => currencySummary(currencies[0], currencies[0], '1', { kind: 'manual', text: '2' }), /current currency pair/);
+  assert.throws(() => currencySummary(currencies[0], currencies[1], '1', { kind: 'saved',
+    rate: { base: 'GBP', quote: 'EUR', text: '1', date: '2026-12-31', fetchedAt: '2026-12-31T10:00:00Z' } }), /does not match/);
+});
 
 test('exchange rates require explicit positive decimal values', () => {
   assert.equal(parseExchangeRate('0.89222'), 0.89222);

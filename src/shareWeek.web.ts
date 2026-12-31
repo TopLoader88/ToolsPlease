@@ -1,6 +1,6 @@
-export async function shareSummary(text: string) {
+export async function shareSummary(text: string, title = 'Tools, Please weekly hours') {
   if (navigator.share) {
-    try { await navigator.share({ title: 'Tools, Please weekly hours', text }); }
+    try { await navigator.share({ title, text }); }
     catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return;
       throw error;

@@ -7,6 +7,8 @@ import { makeToolStyles } from './toolStyles';
 import { useAppearance } from './appearance';
 import { useDeviceState } from './useDeviceState';
 import { initialRateCache, rateIsOutdated, readRateCache, type CachedRate } from './rateCache';
+import { currencySummary, type ConversionSource } from './currencySummary';
+import { shareSummary } from './shareWeek';
 
 export function CurrencyConverter({ fontsLoaded }: { fontsLoaded: boolean }) {
   const { themes } = useAppearance();
@@ -23,6 +25,8 @@ export function CurrencyConverter({ fontsLoaded }: { fontsLoaded: boolean }) {
   const [choosing, setChoosing] = useState<'from' | 'to' | null>(null);
   const [loading, setLoading] = useState(false);
   const [requestError, setRequestError] = useState('');
+  const [sharing, setSharing] = useState(false);
+  const [shareError, setShareError] = useState('');
   const activeRequest = useRef<AbortController | null>(null);
   const sameCurrency = from.code === to.code;
   const rateText = sameCurrency ? '1' : manual ? manualText : onlineRate?.text ?? '';
@@ -36,6 +40,25 @@ export function CurrencyConverter({ fontsLoaded }: { fontsLoaded: boolean }) {
   }
 
   useEffect(() => () => { activeRequest.current?.abort(); activeRequest.current = null; }, []);
+  useEffect(() => { setShareError(''); }, [from, to, amountText, manual, manualText, onlineRate]);
+
+  async function shareConversion() {
+    if (sharing) return;
+    setShareError('');
+    setSharing(true);
+    try {
+      let source: ConversionSource;
+      if (sameCurrency) source = { kind: 'same' };
+      else if (manual) source = { kind: 'manual', text: manualText };
+      else {
+        if (!onlineRate) throw new Error('Choose a rate before sharing.');
+        source = { kind: onlineRate.saved ? 'saved' : 'online', rate: onlineRate };
+      }
+      await shareSummary(currencySummary(from, to, amountText, source), 'Tools, Please currency conversion');
+    } catch (cause) {
+      setShareError(cause instanceof Error ? cause.message : 'Could not share this conversion. Try again.');
+    } finally { setSharing(false); }
+  }
 
   function cancelRequest() {
     activeRequest.current?.abort();
@@ -163,6 +186,14 @@ export function CurrencyConverter({ fontsLoaded }: { fontsLoaded: boolean }) {
       {!sameCurrency && manual && <Text style={styles.note}>Using your manually entered rate.</Text>}
       {!sameCurrency && !manual && !onlineRate && <Text style={styles.note}>Get a rate above or choose Manual rate.</Text>}
     </View>
+    <Pressable accessibilityRole="button" accessibilityLabel="Share conversion"
+      disabled={sharing || loading || converted === null || !amountText.trim()}
+      style={[styles.button, (sharing || loading || converted === null || !amountText.trim()) && styles.disabled]}
+      onPress={() => { void shareConversion(); }}>
+      <Text style={styles.buttonText}>{sharing ? 'Sharing conversion...' : 'Share conversion'}</Text>
+    </Pressable>
+    <Text style={styles.note}>Shares the entered amount, converted amount, rate and source/date, including any outdated-reference warning. Uses device sharing, or copies text when browser sharing is unavailable. Nothing is sent until you choose to share; check your recipient.</Text>
+    {!!shareError && <Text accessibilityRole="alert" style={styles.error}>{shareError}</Text>}
     <Text style={styles.note}>Rounded to the destination currency's minor unit. Estimates exclude fees and bank markups. Only the last fetched rate, pair and dates are saved on this device; amounts and manual rates are not. Tip settings are unchanged. On the web, wait for Ready offline before relying on offline startup.</Text>
   </View>;
 }
